@@ -15,7 +15,7 @@ alembic==1.16.0
 greenlet==3.2.4
 
 # ---------- Redis ----------
-redis[hiredis]==5.0.4
+redis[hiredis]==6.1.0
 
 # ---------- Vector ----------
 qdrant-client==1.9.0
