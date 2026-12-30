@@ -176,30 +176,24 @@ async def _soft_delete_memory_record(
 async def _find_memory(
     memory_id: UUID,
     user_id: UUID,
-) -> (
-    tuple[
-        Memory,
-        object,
-    ]
-):
-    for store in (
-        stores.values()
-    ):
-        memory = await store.get(
-            memory_id=memory_id,
-            user_id=user_id,
+) -> Memory:
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            text(
+                """
+                SELECT * FROM memories
+                WHERE id = :id AND user_id = :uid
+                AND (expires_at IS NULL OR expires_at > NOW())
+                """
+            ),
+            {"id": memory_id, "uid": user_id},
         )
+        row = result.first()
 
-        if memory:
-            return (
-                memory,
-                store,
-            )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Memory not found")
 
-    raise HTTPException(
-        status_code=404,
-        detail="Memory not found",
-    )
+    return _hydrate_memory_row(row)
 
 
 @router.get(
@@ -462,12 +456,7 @@ async def get_memory(
         get_current_user
     ),
 ):
-    memory, _ = (
-        await _find_memory(
-            memory_id,
-            current_user,
-        )
-    )
+    memory = await _find_memory(memory_id, current_user)
 
     if (
         memory.user_id
@@ -491,7 +480,7 @@ async def update_memory(
         get_current_user
     ),
 ):
-    memory, _store = await _find_memory(
+    memory = await _find_memory(
         memory_id,
         current_user,
     )
@@ -520,7 +509,7 @@ async def delete_memory(
         get_current_user
     ),
 ):
-    memory, _store = await _find_memory(
+    memory = await _find_memory(
         memory_id,
         current_user,
     )
