@@ -19,7 +19,9 @@ elif [ "$ROLE" = "web" ]; then
     python -m backend.scripts.init_schema
     
     echo "Starting FastAPI web server..."
-    exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
+    # The access log would record the login token in the event stream URL.
+    # Requests are still logged, without query strings, by the app itself.
+    exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log
 else
     echo "Error: Must specify 'web' or 'worker' argument/role."
     echo "Usage: ./start.sh [web|worker]"
