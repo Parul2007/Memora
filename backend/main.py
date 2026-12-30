@@ -180,6 +180,11 @@ async def lifespan(
         # Start the background event router
         event_router_task = asyncio.create_task(start_event_router())
 
+        if os.getenv("CI") != "true":
+            from backend.services.memory_reindex import reindex_if_needed
+            from backend.workers.dispatch import run_in_background
+            run_in_background(reindex_if_needed(), name="memory_reindex")
+
         yield
         
         event_router_task.cancel()

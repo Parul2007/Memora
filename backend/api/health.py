@@ -72,25 +72,31 @@ async def readiness_probe(
         health_status["components"]["qdrant"] = "failed"
         is_ready = False
         
-    # Check Hugging Face (External dependency, failure does not crash the app)
+    # Check the AI provider (external, a failure doesn't make the app unready).
+    # This confirms the key works, not that the account has quota left.
     import httpx
     from backend.config import settings
-    try:
-        if settings.hf_api_token:
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                hf_response = await client.get(
-                    "https://huggingface.co/api/whoami-v2",
-                    headers={"Authorization": f"Bearer {settings.hf_api_token}"}
-                )
-                if hf_response.status_code == 200:
-                    health_status["components"]["huggingface"] = "ok"
-                else:
-                    health_status["components"]["huggingface"] = f"failed_status_{hf_response.status_code}"
-        else:
-            health_status["components"]["huggingface"] = "missing_token"
-    except Exception as e:
-        logger.error(f"Hugging Face health check failed: {e}")
-        health_status["components"]["huggingface"] = "failed_network"
+    from backend.core.llm import GEMINI_BASE_URL
+    if settings.gemini_api_key:
+        provider = "gemini"
+        url = f"{GEMINI_BASE_URL}/models/{settings.gemini_model_name}"
+        headers = {"x-goog-api-key": settings.gemini_api_key}
+    else:
+        provider = "huggingface"
+        url = "https://huggingface.co/api/whoami-v2"
+        headers = {"Authorization": f"Bearer {settings.hf_api_token}"}
+    if not (settings.gemini_api_key or settings.hf_api_token):
+        health_status["components"][provider] = "missing_token"
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.get(url, headers=headers)
+            health_status["components"][provider] = (
+                "ok" if response.status_code == 200 else f"failed_status_{response.status_code}"
+            )
+        except Exception as e:
+            logger.error(f"AI provider health check failed: {e}")
+            health_status["components"][provider] = "failed_network"
 
     # Check Model Registry
     try:

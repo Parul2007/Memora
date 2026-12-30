@@ -6,6 +6,7 @@ Final response generation via Llama-3.1-70B HF Inference API.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncGenerator
@@ -31,7 +32,7 @@ class ResponseGeneratorError(Exception):
     """Raised when response generation fails."""
 
 
-from backend.core.llm import create_chat_client
+from backend.core.llm import chat_options, create_chat_client, describe_error
 
 class ResponseGenerator:
     def __init__(self) -> None:
@@ -83,16 +84,16 @@ class ResponseGenerator:
     ) -> str:
         started = time.perf_counter()
 
+        use_fast_model = False
         for attempt in range(3):
             try:
                 res = await self.client.chat_completion(
-                    model=settings.llm_model_name,
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": f"{attention_window.formatted_context}\n\nReasoning:\n{reasoning_trace}\n\nUser: {query}"}
                     ],
-                    max_tokens=GENERATION_PARAMS["max_new_tokens"],
                     temperature=GENERATION_PARAMS["temperature"],
+                    **chat_options(GENERATION_PARAMS["max_new_tokens"], fast=use_fast_model),
                 )
                 text = res.choices[0].message.content
                 duration = time.perf_counter() - started
@@ -106,27 +107,14 @@ class ResponseGenerator:
                 return text
 
             except Exception as exc:
+                logger.exception("generation_failed attempt=%s", attempt + 1)
                 status = getattr(exc, "status", None)
-                is_auth_error = status in (401, 403) or any(err in str(exc) for err in ("401", "403", "Unauthorized", "Forbidden", "gated"))
-                if is_auth_error:
-                    logger.error(
-                        "Hugging Face API returned 401/403 (Unauthorized/Forbidden) during response generation. "
-                        "This usually means the configured model requires gated access, or the HF_API_TOKEN is invalid/lacks permissions.\n"
-                        "Model: %s\n"
-                        "To resolve this, please either:\n"
-                        "1. Request and accept model license terms at: https://huggingface.co/%s\n"
-                        "   And ensure your HF_API_TOKEN has 'Read' permission.\n"
-                        "2. Switch to an open-access equivalent model (e.g. Qwen/Qwen2.5-72B-Instruct) in your .env.",
-                        settings.llm_model_name,
-                        settings.llm_model_name
-                    )
-                if attempt < 2 and not is_auth_error and any(e in str(exc) for e in ["502", "503", "504", "Gateway", "timeout"]):
-                    import asyncio
-                    await asyncio.sleep(2)
+                if attempt < 2 and (status is None or status == 429 or status >= 500):
+                    # The fast model has its own, higher limit
+                    use_fast_model = True
+                    await asyncio.sleep(1)
                     continue
-                raise ResponseGeneratorError(
-                    f"Generation failed for query length: {len(query)}"
-                ) from exc
+                raise ResponseGeneratorError(describe_error(exc)) from exc
 
     async def _stream(
         self,
@@ -141,16 +129,16 @@ class ResponseGenerator:
         started = time.perf_counter()
         produced = 0
 
+        use_fast_model = False
         for attempt in range(3):
             try:
                 stream = await self.client.chat_completion(
-                    model=settings.llm_model_name,
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": f"{attention_window.formatted_context}\n\nReasoning:\n{reasoning_trace}\n\nUser: {query}"}
                     ],
-                    max_tokens=GENERATION_PARAMS["max_new_tokens"],
                     temperature=GENERATION_PARAMS["temperature"],
+                    **chat_options(GENERATION_PARAMS["max_new_tokens"], fast=use_fast_model),
                     stream=True,
                 )
                 async for chunk in stream:
@@ -169,33 +157,19 @@ class ResponseGenerator:
                 return
 
             except Exception as exc:
+                logger.exception("generation_failed attempt=%s", attempt + 1)
                 status = getattr(exc, "status", None)
-                is_auth_error = status in (401, 403) or any(err in str(exc) for err in ("401", "403", "Unauthorized", "Forbidden", "gated"))
-                if is_auth_error:
-                    logger.error(
-                        "Hugging Face API returned 401/403 (Unauthorized/Forbidden) during response streaming. "
-                        "This usually means the configured model requires gated access, or the HF_API_TOKEN is invalid/lacks permissions.\n"
-                        "Model: %s\n"
-                        "To resolve this, please either:\n"
-                        "1. Request and accept model license terms at: https://huggingface.co/%s\n"
-                        "   And ensure your HF_API_TOKEN has 'Read' permission.\n"
-                        "2. Switch to an open-access equivalent model (e.g. Qwen/Qwen2.5-72B-Instruct) in your .env.",
-                        settings.llm_model_name,
-                        settings.llm_model_name
-                    )
-                if attempt < 2 and not is_auth_error and any(e in str(exc) for e in ["502", "503", "504", "Gateway", "timeout"]):
-                    import asyncio
-                    await asyncio.sleep(2)
+                if not produced and attempt < 2 and (status is None or status == 429 or status >= 500):
+                    # The fast model has its own, higher limit
+                    use_fast_model = True
+                    await asyncio.sleep(1)
                     continue
-                raise ResponseGeneratorError(
-                    f"Streaming generation failed for query length: {len(query)}"
-                ) from exc
+                raise ResponseGeneratorError(describe_error(exc)) from exc
 
     async def generate_title(self, first_message: str) -> str:
         """Generate a short, descriptive title from the first user message."""
         try:
             res = await self.client.chat_completion(
-                model=settings.llm_model_name,
                 messages=[
                     {
                         "role": "system",
@@ -210,8 +184,8 @@ class ResponseGenerator:
                         "content": f"Generate a short title for this message: {first_message[:200]}",
                     },
                 ],
-                max_tokens=20,
                 temperature=0.3,
+                **chat_options(20),
             )
             title = res.choices[0].message.content.strip().strip('"').strip("'")
             # Limit to 60 chars as a safety measure
@@ -225,7 +199,6 @@ class ResponseGenerator:
         """Generate a 2-sentence summary of the session transcript."""
         try:
             res = await self.client.chat_completion(
-                model=settings.llm_model_name,
                 messages=[
                     {
                         "role": "system",
@@ -239,8 +212,8 @@ class ResponseGenerator:
                         "content": f"Transcript:\n{transcript[-4000:]}", # Last ~1000 words
                     },
                 ],
-                max_tokens=100,
                 temperature=0.3,
+                **chat_options(100),
             )
             summary = res.choices[0].message.content.strip()
             return summary

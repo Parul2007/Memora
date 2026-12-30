@@ -10,6 +10,7 @@ import httpx
 from typing import Any
 
 from backend.config import settings
+from backend.core.perception.llm_perception import perceive
 
 logger = logging.getLogger(__name__)
 
@@ -158,6 +159,13 @@ async def extract_entities(
     """
     if not text.strip():
         return []
+
+    if settings.gemini_api_key:
+        try:
+            entities, _ = await perceive(text)
+            return _deduplicate([_normalize_entity(e) for e in entities])
+        except Exception as exc:
+            raise EntityExtractorError(f"Entity extraction failed: {exc}") from exc
 
     try:
         headers = {"Authorization": f"Bearer {settings.hf_api_token}"}

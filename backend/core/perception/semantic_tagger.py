@@ -9,6 +9,7 @@ import httpx
 from typing import Final
 
 from backend.config import settings
+from backend.core.perception.llm_perception import perceive
 from backend.models.memory import MemoryType
 
 
@@ -164,6 +165,13 @@ async def classify_memory_type(
                 in MemoryType
             },
         )
+
+    if settings.gemini_api_key:
+        try:
+            _, memory_type = await perceive(text)
+        except Exception as exc:
+            raise SemanticTaggerError(f"Classification failed: {exc}") from exc
+        return memory_type, {t.value: float(t is memory_type) for t in MemoryType}
 
     try:
         headers = {"Authorization": f"Bearer {settings.hf_api_token}"}

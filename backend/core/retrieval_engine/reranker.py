@@ -7,6 +7,8 @@ Cross-encoder reranking using bge-reranker-v2-m3.
 from __future__ import annotations
 
 import logging
+import math
+
 import httpx
 
 from backend.config import settings
@@ -24,16 +26,36 @@ class RerankerError(Exception):
     """Raised when reranking fails."""
 
 
+def _cosine(a: list[float], b: list[float]) -> float:
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    if not norm:
+        return 0.0
+    return max(0.0, min(1.0, sum(x * y for x, y in zip(a, b)) / norm))
+
+
 async def rerank(
     query: str,
     memories: list[Memory],
     top_k: int = 8,
+    query_embedding: list[float] | None = None,
 ) -> list[MemorySearchResult]:
     """
     Rerank retrieved memories using cross-encoder relevance.
     """
     if not memories:
         return []
+
+    if settings.gemini_api_key and query_embedding:
+        # No hosted cross-encoder here: order by similarity to the question
+        ranked = sorted(
+            ((m, _cosine(query_embedding, m.embedding)) for m in memories),
+            key=lambda pair: pair[1],
+            reverse=True,
+        )
+        return [
+            MemorySearchResult(memory=m, similarity_score=score, rerank_score=score)
+            for m, score in ranked[:top_k]
+        ]
 
     try:
         headers = {"Authorization": f"Bearer {settings.hf_api_token}"}

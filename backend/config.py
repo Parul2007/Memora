@@ -33,6 +33,28 @@ class Settings(BaseSettings):
         alias="HF_API_TOKEN",
     )
 
+    # Google Gemini. When the key is set it replaces Hugging Face everywhere.
+
+    gemini_api_key: str | None = Field(
+        default=None,
+        alias="GEMINI_API_KEY",
+    )
+
+    gemini_model_name: str = Field(
+        default="gemini-3.8-flash",
+        alias="GEMINI_MODEL_NAME",
+    )
+
+    gemini_fast_model_name: str = Field(
+        default="gemini-3.5-flash-lite",
+        alias="GEMINI_FAST_MODEL_NAME",
+    )
+
+    gemini_embedding_model_name: str = Field(
+        default="gemini-embedding-2",
+        alias="GEMINI_EMBEDDING_MODEL_NAME",
+    )
+
     # PostgreSQL
 
     postgres_url: str = Field(
@@ -247,6 +269,12 @@ class Settings(BaseSettings):
         value: str | None,
     ) -> str | None:
         return value
+
+    @property
+    def active_embedding_model(self) -> str:
+        if self.gemini_api_key:
+            return self.gemini_embedding_model_name
+        return self.embedding_model_name
 
     @property
     def is_development(self) -> bool:

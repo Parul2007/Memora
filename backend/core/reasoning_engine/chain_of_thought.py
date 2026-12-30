@@ -26,7 +26,7 @@ class ChainOfThoughtError(Exception):
     """Raised when reasoning generation fails."""
 
 
-from backend.core.llm import create_chat_client
+from backend.core.llm import chat_options, create_chat_client
 
 class ChainOfThought:
     def __init__(self) -> None:
@@ -58,9 +58,8 @@ class ChainOfThought:
             )
 
             res = await self.client.chat_completion(
-                model=settings.llm_model_name,
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=MAX_TOKENS,
+                **chat_options(MAX_TOKENS),
                 temperature=0.2,
             )
             trace = res.choices[0].message.content

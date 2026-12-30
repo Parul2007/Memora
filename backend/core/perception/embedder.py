@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 import httpx
 
 from backend.config import settings
+from backend.core.llm import GEMINI_BASE_URL
 
 
 logger = logging.getLogger(__name__)
@@ -80,6 +82,31 @@ def _validate_batch(
     return embeddings
 
 
+async def _embed_gemini(texts: list[str]) -> list[list[float]]:
+    model = f"models/{settings.gemini_embedding_model_name}"
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.post(
+            f"{GEMINI_BASE_URL}/{model}:batchEmbedContents",
+            headers={"x-goog-api-key": settings.gemini_api_key},
+            json={"requests": [
+                {
+                    "model": model,
+                    "content": {"parts": [{"text": text}]},
+                    "outputDimensionality": settings.embedding_dims,
+                }
+                for text in texts
+            ]},
+        )
+        response.raise_for_status()
+
+    vectors = []
+    for item in response.json()["embeddings"]:
+        values = item["values"]
+        length = math.sqrt(sum(v * v for v in values)) or 1.0
+        vectors.append([v / length for v in values])
+    return vectors
+
+
 async def _query_hf(payload: dict) -> any:
     headers = {"Authorization": f"Bearer {settings.hf_api_token}"}
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -98,6 +125,9 @@ async def embed_text(
     prepared = _prepare_text(text)
 
     try:
+        if settings.gemini_api_key:
+            return _validate_embedding((await _embed_gemini([prepared]))[0])
+
         payload = {"inputs": prepared, "options": {"wait_for_model": True}}
         result = await _query_hf(payload)
         
@@ -127,6 +157,9 @@ async def embed_batch(
     start = time.perf_counter()
 
     try:
+        if settings.gemini_api_key:
+            return _validate_batch(await _embed_gemini(prepared))
+
         payload = {"inputs": prepared, "options": {"wait_for_model": True}}
         embeddings = await _query_hf(payload)
         

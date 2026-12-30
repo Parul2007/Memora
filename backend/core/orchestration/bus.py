@@ -20,6 +20,7 @@ from backend.models.message import (
     Message,
     MessageRole,
 )
+from backend.core.llm import chat_options
 from backend.core.perception.parser import parse
 from backend.core.working_memory.session_store import (
     session_store,
@@ -447,7 +448,9 @@ class CognitiveOrchestrationBus:
                             memory_types=analysis.search_memory_types,
                         )
                         candidates = await self.retriever.retrieve(search_query, analysis)
-                        reranked = await rerank(turn.query, candidates)
+                        reranked = await rerank(
+                            turn.query, candidates, query_embedding=turn.perception_result.embedding
+                        )
                         assembled = await self.context_assembler.assemble(turn.query, reranked)
                         turn.retrieved_memories = assembled
                         self.state_machine.transition(turn, ConversationState.RETRIEVED)
@@ -530,21 +533,23 @@ class CognitiveOrchestrationBus:
                 
                 # Save Fast Path assistant msg
                 assistant_msg = None
-                try:
-                    assistant_msg = Message(
-                        session_id=session_id,
-                        role=MessageRole.ASSISTANT,
-                        content=response_text,
-                    )
-                    await session_store.add_message(session_id=session_id, message=assistant_msg)
-                    from backend.db.postgres import AsyncSessionLocal
-                    async with AsyncSessionLocal() as db:
-                        await db.execute(text(
-                            "INSERT INTO messages (id, session_id, role, content) VALUES (:id, :session_id, :role, :content)"
-                        ), {"id": assistant_msg.id, "session_id": session_id, "role": assistant_msg.role.value, "content": assistant_msg.content})
-                        await db.commit()
-                except Exception:
-                    logger.exception("assistant store failed")
+                # A failed reply has no text and isn't worth keeping
+                if response_text.strip():
+                    try:
+                        assistant_msg = Message(
+                            session_id=session_id,
+                            role=MessageRole.ASSISTANT,
+                            content=response_text,
+                        )
+                        await session_store.add_message(session_id=session_id, message=assistant_msg)
+                        from backend.db.postgres import AsyncSessionLocal
+                        async with AsyncSessionLocal() as db:
+                            await db.execute(text(
+                                "INSERT INTO messages (id, session_id, role, content) VALUES (:id, :session_id, :role, :content)"
+                            ), {"id": assistant_msg.id, "session_id": session_id, "role": assistant_msg.role.value, "content": assistant_msg.content})
+                            await db.commit()
+                    except Exception:
+                        logger.exception("assistant store failed")
                     
                 safe_create_task(
                     _increment_session_message_count(session_id),
@@ -616,7 +621,9 @@ class CognitiveOrchestrationBus:
                         memory_types=analysis.search_memory_types,
                     )
                     candidates = await self.retriever.retrieve(search_query, analysis)
-                    reranked = await rerank(turn.query, candidates)
+                    reranked = await rerank(
+                            turn.query, candidates, query_embedding=turn.perception_result.embedding
+                        )
                     assembled = await self.context_assembler.assemble(turn.query, reranked)
                     turn.retrieved_memories = assembled
                 try:
@@ -670,13 +677,12 @@ class CognitiveOrchestrationBus:
 
                 try:
                     res = await self.generator.client.chat_completion(
-                        model=settings.llm_model_name,
                         messages=[
                             {"role": "system", "content": prompt},
                             {"role": "user", "content": turn.query}
                         ],
-                        max_tokens=150,
                         temperature=0.2,
+                        **chat_options(300),
                     )
                     
                     if res and res.choices and len(res.choices) > 0:
@@ -774,20 +780,6 @@ class CognitiveOrchestrationBus:
                                 logger.info(f"Memory saved successfully: {persisted_memory.id}")
                                 logger.info(f"Successfully extracted and saved live memory for session {turn.session_id}")
                 except Exception as e:
-                    status = getattr(e, "status", None)
-                    is_auth_error = status in (401, 403) or any(err in str(e) for err in ("401", "403", "Unauthorized", "Forbidden", "gated"))
-                    if is_auth_error:
-                        logger.error(
-                            "Hugging Face API returned 401/403 (Unauthorized/Forbidden) during live memory extraction. "
-                            "This usually means the configured model requires gated access, or the HF_API_TOKEN is invalid/lacks permissions.\n"
-                            "Model: %s\n"
-                            "To resolve this, please either:\n"
-                            "1. Request and accept model license terms at: https://huggingface.co/%s\n"
-                            "   And ensure your HF_API_TOKEN has 'Read' permission.\n"
-                            "2. Switch to an open-access equivalent model (e.g. Qwen/Qwen2.5-72B-Instruct) in your .env.",
-                            settings.llm_model_name,
-                            settings.llm_model_name
-                        )
                     logger.exception(f"Live memory extraction failed: {str(e)} session_id={turn.session_id} user_id={turn.user_id}")
 
             except Exception as exc:
