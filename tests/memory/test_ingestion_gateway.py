@@ -44,7 +44,7 @@ def mock_memory(memory_create):
 @patch("backend.core.long_term_memory.ingestion.gateway.should_store")
 @patch("backend.core.long_term_memory.ingestion.gateway.check_duplicate")
 @patch("backend.core.long_term_memory.ingestion.gateway.episodic_store.save")
-@patch("backend.core.long_term_memory.ingestion.gateway.publish_event")
+@patch("backend.core.long_term_memory.ingestion.gateway.emit_event")
 async def test_successful_ingestion(
     mock_publish, mock_save, mock_dedup, mock_should_store, mock_compute,
     memory_create, mock_memory

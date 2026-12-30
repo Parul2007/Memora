@@ -39,9 +39,7 @@ from backend.core.orchestration.bus import (
 from backend.core.working_memory.session_store import (
     session_store,
 )
-from backend.workers.consolidation_worker import (
-    consolidate_session,
-)
+from backend.workers.dispatch import enqueue_consolidation
 
 
 router = APIRouter(
@@ -408,18 +406,13 @@ async def end_session(
     await _require_not_foreign(session_id, current_user)
 
     try:
-        consolidate_session.delay(
-            str(
-                session_id
-            ),
-            str(
-                current_user
-            ),
-        )
+        await enqueue_consolidation(session_id, current_user)
 
-        await session_store.clear_session(
-            session_id
-        )
+        try:
+            await session_store.clear_session(session_id)
+        except Exception:
+            # Only a cache; it expires by itself
+            logger.warning("clear_session_cache_failed: session=%s", session_id)
 
         return {
             "status": (

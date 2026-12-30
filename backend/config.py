@@ -66,6 +66,11 @@ class Settings(BaseSettings):
         alias="REDIS_URL",
     )
 
+    use_celery_worker: bool = Field(
+        default=False,
+        alias="USE_CELERY_WORKER",
+    )
+
     # Qdrant
 
     qdrant_url: str = Field(

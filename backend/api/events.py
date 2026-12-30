@@ -33,6 +33,7 @@ async def events_stream(
     filtered for the current user.
     """
     async def event_generator():
+        pending = None
         try:
             # Yield initial connection success
             yield {
@@ -48,7 +49,17 @@ async def events_stream(
                     break
                 
                 try:
-                    event = await asyncio.wait_for(anext(subscriber), timeout=15.0)
+                    # wait() leaves the read running on timeout. Cancelling it
+                    # would close the subscription and drop the client.
+                    if pending is None:
+                        pending = asyncio.ensure_future(anext(subscriber))
+                    done, _ = await asyncio.wait({pending}, timeout=15.0)
+                    if not done:
+                        # Keep the connection alive while nothing happens
+                        yield {"comment": "keepalive"}
+                        continue
+                    event = pending.result()
+                    pending = None
                     
                     # Require user isolation: only yield events belonging to current_user
                     if event.user_id == str(current_user):
@@ -56,11 +67,16 @@ async def events_stream(
                             "event": event.type.value,
                             "data": event.model_dump_json()
                         }
-                except asyncio.TimeoutError:
-                    # Send a heartbeat every 15s of inactivity to keep connection alive
-                    yield {"comment": "keepalive"}
+                except Exception:
+                    # Redis is down: end quietly, the browser reconnects later
+                    logger.warning("SSE subscription ended", exc_info=True)
+                    break
         except asyncio.CancelledError:
             logger.info("SSE stream cancelled.")
+            raise
+        finally:
+            if pending is not None and not pending.done():
+                pending.cancel()
             
     return EventSourceResponse(event_generator())
 

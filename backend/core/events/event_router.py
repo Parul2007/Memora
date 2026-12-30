@@ -12,10 +12,8 @@ from backend.core.events.dead_letter_queue import DeadLetterQueue
 
 logger = logging.getLogger(__name__)
 
-# Maximum number of individual event processing failures before the outer router
-# restarts the subscription. Individual failures are caught and pushed to the
-# dead-letter queue — this counter tracks unexpected subscription-level crashes.
-MAX_CONSECUTIVE_CRASHES = 5
+# Longest wait, in seconds, before resubscribing after Redis fails
+MAX_RESTART_DELAY = 300
 
 
 async def _handle_with_dlq(handler, event, handler_name: str) -> None:
@@ -90,19 +88,12 @@ async def start_event_router():
             logger.info("Event router stopped.")
             break
         except Exception as e:
+            # Never give up: Redis can be unavailable for hours, and without
+            # this loop new memories stop reaching the graph.
             consecutive_crashes += 1
+            delay = min(2 ** consecutive_crashes, MAX_RESTART_DELAY)
             logger.error(
-                "Event router crashed (attempt %d/%d): %s",
-                consecutive_crashes, MAX_CONSECUTIVE_CRASHES, e,
-                exc_info=True,
+                "Event router stopped (attempt %d), restarting in %ds: %s",
+                consecutive_crashes, delay, e,
             )
-            if consecutive_crashes >= MAX_CONSECUTIVE_CRASHES:
-                logger.critical(
-                    "Event router exceeded max consecutive crashes (%d). "
-                    "Giving up. Manual restart required.",
-                    MAX_CONSECUTIVE_CRASHES,
-                )
-                break
-            logger.info("Restarting event router in 2 seconds (%d/%d)...",
-                        consecutive_crashes, MAX_CONSECUTIVE_CRASHES)
-            await asyncio.sleep(2)
+            await asyncio.sleep(delay)

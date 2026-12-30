@@ -59,8 +59,8 @@ async def readiness_probe(
         health_status["components"]["redis"] = "ok"
     except Exception as e:
         logger.error(f"Redis health check failed: {e}")
+        # Redis only caches and carries live updates; the API works without it
         health_status["components"]["redis"] = "failed"
-        is_ready = False
         
     # Check Qdrant
     try:

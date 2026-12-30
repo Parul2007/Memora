@@ -8,6 +8,10 @@ export APP_ENV="${APP_ENV:-production}"
 ROLE=${1:-${RAILWAY_SERVICE_ROLE:-web}}
 
 if [ "$ROLE" = "worker" ]; then
+    if [ "${USE_CELERY_WORKER:-false}" != "true" ]; then
+        echo "USE_CELERY_WORKER is not true: the web service runs background jobs itself."
+        exit 0
+    fi
     echo "Starting Celery worker in the foreground..."
     exec celery -A backend.workers.celery_app worker --loglevel=info --pool=solo -Q celery,indexing,consolidation,maintenance
 elif [ "$ROLE" = "web" ]; then

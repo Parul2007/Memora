@@ -63,9 +63,6 @@ from backend.core.orchestration.state_machine import (
 from backend.core.orchestration.priority_scheduler import (
     PriorityScheduler,
 )
-from backend.workers.indexing_worker import (
-    index_memory,
-)
 from backend.core.events.event_publisher import publish_event
 from backend.core.events.event_types import DomainEvent, EventType
 from backend.models.memory import Memory
@@ -638,8 +635,8 @@ class CognitiveOrchestrationBus:
                     context_memories=[r.memory for r in (turn.retrieved_memories or [])],
                 )
                 if fast_response.strip():
-                    from backend.workers.indexing_worker import index_memory
-                    index_memory.delay({
+                    from backend.workers.dispatch import enqueue_index_memory
+                    await enqueue_index_memory({
                         "user_id": str(turn.user_id),
                         "content": fast_response,
                         "source_session_id": str(turn.session_id),

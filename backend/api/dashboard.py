@@ -7,6 +7,7 @@ Dashboard analytics API.
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 
 from uuid import UUID
@@ -44,6 +45,8 @@ router = APIRouter(
 )
 
 CACHE_TTL = 300
+
+logger = logging.getLogger(__name__)
 
 
 from backend.services.dashboard_intelligence import dashboard_intelligence_service
@@ -119,8 +122,12 @@ emotional_store = (
 async def _cached(
     key: str,
 ):
-    rc = await get_redis_client()
-    value = await rc.get(key)
+    try:
+        rc = await get_redis_client()
+        value = await rc.get(key)
+    except Exception:
+        logger.warning("dashboard_cache_read_failed")
+        return None
 
     if value:
         return json.loads(
@@ -134,14 +141,17 @@ async def _store(
     key: str,
     data: dict,
 ):
-    rc = await get_redis_client()
-    await rc.set(
-        key,
-        json.dumps(
-            data
-        ),
-        ex=CACHE_TTL,
-    )
+    try:
+        rc = await get_redis_client()
+        await rc.set(
+            key,
+            json.dumps(
+                data
+            ),
+            ex=CACHE_TTL,
+        )
+    except Exception:
+        logger.warning("dashboard_cache_write_failed")
 
 
 @router.get(

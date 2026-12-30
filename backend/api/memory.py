@@ -47,7 +47,7 @@ from backend.core.long_term_memory.stores.emotional_store import (
 )
 from backend.db.postgres import AsyncSessionLocal
 from sqlalchemy import text
-from backend.core.events.event_publisher import EventPublishError, publish_event
+from backend.core.events.emit import emit_event
 from backend.core.events.event_types import DomainEvent, EventType
 
 
@@ -91,22 +91,12 @@ def _hydrate_memory_row(row) -> Memory:
     return Memory.model_validate(data)
 
 
-async def _publish_memory_event_or_raise(event_type: EventType, memory: Memory) -> None:
-    try:
-        await publish_event(DomainEvent(
-            type=event_type,
-            user_id=str(memory.user_id),
-            payload={"memory": memory.model_dump(mode="json")},
-        ))
-    except EventPublishError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail={
-                "error": "memory_sync_publish_failed",
-                "message": str(exc),
-                "memory_id": str(memory.id),
-            },
-        ) from exc
+async def _emit_memory_event(event_type: EventType, memory: Memory) -> None:
+    await emit_event(DomainEvent(
+        type=event_type,
+        user_id=str(memory.user_id),
+        payload={"memory": memory.model_dump(mode="json")},
+    ))
 
 
 async def _update_memory_record(
@@ -479,7 +469,7 @@ async def create_memory(
     
 
     created = await store.save(new_mem)
-    await _publish_memory_event_or_raise(EventType.MemoryCreated, created)
+    await _emit_memory_event(EventType.MemoryCreated, created)
     return created
 
 
@@ -538,7 +528,7 @@ async def update_memory(
         user_id=current_user,
         update=update,
     )
-    await _publish_memory_event_or_raise(EventType.MemoryUpdated, updated)
+    await _emit_memory_event(EventType.MemoryUpdated, updated)
     return updated
 
 
@@ -566,7 +556,7 @@ async def delete_memory(
         memory_id=memory_id,
         user_id=current_user,
     )
-    await _publish_memory_event_or_raise(EventType.MemoryDeleted, deleted)
+    await _emit_memory_event(EventType.MemoryDeleted, deleted)
 
     return {
         "status": "deleted"

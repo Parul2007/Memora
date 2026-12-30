@@ -97,7 +97,7 @@ emotional_store = _safe_import(
 )
 
 from backend.core.events.event_types import DomainEvent, EventType
-from backend.core.events.event_publisher import publish_event
+from backend.core.events.emit import emit_event
 from backend.models.memory import MemoryType
 
 STORE_MAP = {
@@ -182,7 +182,7 @@ class MemoryIngestionGateway:
                 logger.exception("Primary storage failed")
                 raise IngestionGatewayError(f"Storage failed: {exc}") from exc
 
-            await publish_event(DomainEvent(
+            await emit_event(DomainEvent(
                 type=EventType.MemoryCreated,
                 user_id=str(memory.user_id),
                 payload={"memory": memory.model_dump(mode='json')}

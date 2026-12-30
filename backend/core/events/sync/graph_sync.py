@@ -2,7 +2,7 @@ import logging
 import asyncio
 from uuid import UUID
 from backend.core.events.event_types import DomainEvent, EventType
-from backend.core.events.event_publisher import publish_event
+from backend.core.events.event_publisher import EventPublishError, publish_event
 from backend.models.memory import Memory, MemoryType
 from backend.core.long_term_memory.graph.entities import delete_memory_graph, update_memory_graph
 from backend.core.long_term_memory.indexing.qdrant import delete_memory, upsert_memory
@@ -64,11 +64,15 @@ async def handle_graph_sync(event: DomainEvent):
             await update_memory_graph(memory)
         
         # Publish downstream event
-        await publish_event(DomainEvent(
-            type=EventType.GraphUpdated,
-            user_id=event.user_id,
-            payload={"memory_id": str(memory.id)}
-        ))
+        try:
+            await publish_event(DomainEvent(
+                type=EventType.GraphUpdated,
+                user_id=event.user_id,
+                payload={"memory_id": str(memory.id)}
+            ))
+        except EventPublishError:
+            # The sync itself succeeded; only the live UI refresh is lost
+            logger.warning("GraphUpdated not published for memory %s", memory.id)
         
         logger.info(f"Graph sync completed for memory {memory.id}")
     
