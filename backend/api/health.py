@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from backend.dependencies import DatabaseSession, Neo4jDriverDep, QdrantClientDep, RedisClient
+from backend.dependencies import DatabaseSession, QdrantClientDep, RedisClient
+from backend.db.neo4j_client import get_neo4j_driver
 from backend.registry import model_registry
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,6 @@ async def liveness_probe():
 @router.get("/ready")
 async def readiness_probe(
     db: DatabaseSession,
-    neo4j: Neo4jDriverDep,
     qdrant: QdrantClientDep,
     redis: RedisClient
 ):
@@ -44,6 +44,7 @@ async def readiness_probe(
         
     # Check Neo4j
     try:
+        neo4j = await get_neo4j_driver()
         async with neo4j.session() as session:
             await session.run("RETURN 1")
         health_status["components"]["neo4j"] = "ok"

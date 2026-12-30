@@ -106,6 +106,7 @@ SEARCH_VECTOR = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'emotional'
+        AND (expires_at IS NULL OR expires_at > NOW())
 
     ORDER BY
         rank_score DESC
@@ -124,6 +125,7 @@ EMOTIONAL_BASELINE = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'emotional'
+        AND (expires_at IS NULL OR expires_at > NOW())
         AND created_at >
             NOW()
             -
@@ -141,6 +143,7 @@ RECENT_EMOTIONS = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'emotional'
+        AND (expires_at IS NULL OR expires_at > NOW())
     ORDER BY
         created_at DESC,
         ABS(
@@ -158,6 +161,7 @@ GET_BY_SESSION = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'emotional'
+        AND (expires_at IS NULL OR expires_at > NOW())
         AND metadata->>'session_id' = :session_id
     ORDER BY
         created_at DESC
@@ -249,6 +253,7 @@ class EmotionalStore:
                 FROM memories
                 WHERE user_id = :user_id
                   AND memory_type = 'emotional'
+                  AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC
                 LIMIT :limit OFFSET :offset
                 """

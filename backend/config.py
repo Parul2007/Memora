@@ -154,12 +154,12 @@ class Settings(BaseSettings):
     )
 
     llm_model_name: str = Field(
-        default="Qwen/Qwen2.5-72B-Instruct",
+        default="meta-llama/Llama-3.3-70B-Instruct",
         alias="LLM_MODEL_NAME",
     )
 
     llm_fast_model_name: str = Field(
-        default="Qwen/Qwen2.5-7B-Instruct",
+        default="meta-llama/Llama-3.1-8B-Instruct",
         alias="LLM_FAST_MODEL_NAME",
     )
 

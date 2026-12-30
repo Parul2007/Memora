@@ -15,7 +15,9 @@ Neo4j is responsible for knowledge graph persistence.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 
 from neo4j import AsyncDriver
 from neo4j import AsyncGraphDatabase
@@ -52,6 +54,13 @@ class Neo4jError(Exception):
 
 driver: AsyncDriver | None = None
 
+# After a failed connection, wait this long before trying again so that
+# requests fail fast while Neo4j is down.
+RECONNECT_COOLDOWN_SECONDS = 30.0
+
+_reconnect_lock = asyncio.Lock()
+_last_failure_at: float | None = None
+
 
 async def init_neo4j() -> None:
     """
@@ -59,7 +68,7 @@ async def init_neo4j() -> None:
     enforce graph constraints.
     """
 
-    global driver
+    global driver, _last_failure_at
 
     try:
         driver = AsyncGraphDatabase.driver(
@@ -87,6 +96,8 @@ async def init_neo4j() -> None:
                 MEMORY_CONSTRAINT,
             )
 
+        _last_failure_at = None
+
         logger.info(
             "Neo4j connected and constraints verified"
         )
@@ -103,6 +114,7 @@ async def init_neo4j() -> None:
                 pass
 
         driver = None
+        _last_failure_at = time.monotonic()
 
         raise Neo4jError(
             "Neo4j initialization failed"
@@ -112,13 +124,22 @@ async def init_neo4j() -> None:
 async def get_neo4j_driver(
 ) -> AsyncDriver:
     """
-    Return initialized driver.
+    Return the shared driver, connecting first if startup could not.
     """
 
     if driver is None:
-        raise Neo4jError(
-            "Neo4j driver not initialized"
-        )
+        async with _reconnect_lock:
+            if driver is None:
+                if (
+                    _last_failure_at is not None
+                    and time.monotonic() - _last_failure_at
+                    < RECONNECT_COOLDOWN_SECONDS
+                ):
+                    raise Neo4jError(
+                        "Neo4j is unavailable"
+                    )
+
+                await init_neo4j()
 
     return driver
 

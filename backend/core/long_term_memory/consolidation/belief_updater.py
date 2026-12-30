@@ -1,5 +1,5 @@
 # core/long_term_memory/consolidation/belief_updater.py
-# Resolves contradictory semantic beliefs using Mistral-7B via HF Inference API.
+# Resolves contradictory semantic beliefs with the fast chat model.
 # Runs only during consolidation and updates semantic memory state.
 
 from __future__ import annotations
@@ -12,9 +12,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-import httpx
-
-from backend.config import settings
+from backend.core.llm import complete_text
 
 from backend.models.memory import (
     MemoryUpdate,
@@ -30,14 +28,6 @@ from backend.core.long_term_memory.stores.semantic_store import (
 
 
 logger = logging.getLogger(__name__)
-
-HF_ENDPOINT = (
-    "https://router.huggingface.co/hf-inference/models/"
-    "mistralai/Mistral-7B-Instruct-v0.3"
-)
-
-MAX_RETRIES = 3
-
 
 class BeliefUpdaterError(Exception):
     """Raised for contradiction resolution failures."""
@@ -75,68 +65,10 @@ async def _call_model(
     prompt: str,
 ) -> dict:
 
-    headers = {
-        "Authorization":
-            f"Bearer {settings.hf_api_token}",
-    }
-
-    payload = {
-        "inputs":
+    return _strip_json(
+        await complete_text(
             prompt,
-        "parameters": {
-            "max_new_tokens":
-                256,
-            "temperature":
-                0.1,
-        },
-    }
-
-    async with (
-        httpx.AsyncClient(
-            timeout=90,
-        )
-        as client
-    ):
-
-        for attempt in range(
-            MAX_RETRIES
-        ):
-
-            response = (
-                await client.post(
-                    HF_ENDPOINT,
-                    headers=headers,
-                    json=payload,
-                )
-            )
-
-            if (
-                response.status_code
-                == 503
-            ):
-                continue
-
-            response.raise_for_status()
-
-            data = (
-                response.json()
-            )
-
-            generated = (
-                data[0]
-                .get(
-                    "generated_text",
-                    "",
-                )
-            )
-
-            return _strip_json(
-                generated
-            )
-
-    raise (
-        BeliefUpdaterError(
-            "HF retries exhausted"
+            max_tokens=256,
         )
     )
 

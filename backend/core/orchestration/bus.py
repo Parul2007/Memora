@@ -637,12 +637,13 @@ class CognitiveOrchestrationBus:
                     query=turn.query,
                     context_memories=[r.memory for r in (turn.retrieved_memories or [])],
                 )
-                from backend.workers.indexing_worker import index_memory
-                index_memory.delay({
-                    "user_id": str(turn.user_id),
-                    "content": fast_response,
-                    "source_session_id": str(turn.session_id),
-                })
+                if fast_response.strip():
+                    from backend.workers.indexing_worker import index_memory
+                    index_memory.delay({
+                        "user_id": str(turn.user_id),
+                        "content": fast_response,
+                        "source_session_id": str(turn.session_id),
+                    })
                 
                 # Live memory extraction via LLM
                 import asyncio

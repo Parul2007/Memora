@@ -69,6 +69,11 @@ async def filter_contradictions(
         if not results:
             return []
 
+        # The contradiction model is only present when models run locally.
+        # Without it, keep the memories rather than losing all recall.
+        if model_registry.nli_model is None:
+            return results
+
         pairs = [
             [query, result.memory.content]
             for result in results

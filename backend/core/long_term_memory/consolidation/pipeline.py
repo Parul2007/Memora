@@ -4,16 +4,16 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import time
 from dataclasses import dataclass
 from uuid import UUID
 
-import httpx
+from sqlalchemy import text
 
-from backend.config import settings
+from backend.core.llm import complete_text
+from backend.core.perception.embedder import embed_text
 
 from backend.models.memory import (
     Memory,
@@ -42,18 +42,10 @@ from backend.core.long_term_memory.stores.semantic_store import (
 )
 
 from backend.db.postgres import (
-    get_async_session,
+    AsyncSessionLocal,
 )
 
 logger = logging.getLogger(__name__)
-
-HF_ENDPOINT = (
-    "https://router.huggingface.co/hf-inference/models/"
-    "mistralai/Mistral-7B-Instruct-v0.3"
-)
-
-MAX_RETRIES = 3
-
 
 class ConsolidationError(Exception):
     """Raised for consolidation failures."""
@@ -68,88 +60,25 @@ class ConsolidationSummary:
     duration_seconds: float
 
 
-async def _call_mistral(
+async def _extract_facts(
     prompt: str,
 ) -> list[dict]:
 
-    headers = {
-        "Authorization":
-            f"Bearer {settings.hf_api_token}"
-    }
+    reply = await complete_text(
+        prompt,
+        max_tokens=1024,
+    )
 
-    payload = {
-        "inputs":
-            prompt,
-        "parameters": {
-            "temperature":
-                0.1,
-            "max_new_tokens":
-                1024,
-        },
-    }
+    start = reply.find("[")
+    end = reply.rfind("]")
 
-    async with (
-        httpx.AsyncClient(
-            timeout=120,
+    if start == -1 or end < start:
+        raise ConsolidationError(
+            "Model did not return a JSON list"
         )
-        as client
-    ):
 
-        for _ in range(
-            MAX_RETRIES
-        ):
-
-            response = (
-                await client.post(
-                    HF_ENDPOINT,
-                    headers=headers,
-                    json=payload,
-                )
-            )
-
-            if (
-                response.status_code
-                == 503
-            ):
-                await asyncio.sleep(
-                    5
-                )
-                continue
-
-            response.raise_for_status()
-
-            result = (
-                response.json()
-            )
-
-            text = (
-                result[0]
-                .get(
-                    "generated_text",
-                    ""
-                )
-                .strip()
-            )
-
-            text = (
-                text
-                .replace(
-                    "```json",
-                    "",
-                )
-                .replace(
-                    "```",
-                    "",
-                )
-                .strip()
-            )
-
-            return json.loads(
-                text
-            )
-
-    raise ConsolidationError(
-        "Mistral unavailable"
+    return json.loads(
+        reply[start : end + 1]
     )
 
 
@@ -210,17 +139,17 @@ async def _mark_session(
 ) -> None:
 
     async with (
-        get_async_session()
+        AsyncSessionLocal()
         as session
     ):
 
         await session.execute(
-            """
+            text("""
             UPDATE sessions
             SET
                 is_consolidated=TRUE
             WHERE id=:id
-            """,
+            """),
             {
                 "id":
                     session_id
@@ -237,19 +166,19 @@ async def _mark_memories(
 ) -> None:
 
     async with (
-        get_async_session()
+        AsyncSessionLocal()
         as session
     ):
 
         for memory in memories:
 
             await session.execute(
-                """
+                text("""
                 UPDATE memories
                 SET
                     is_consolidated=TRUE
                 WHERE id=:id
-                """,
+                """),
                 {
                     "id":
                         memory.id
@@ -322,9 +251,11 @@ class ConsolidationPipeline:
             )
 
             extracted = (
-                await _call_mistral(
+                await _extract_facts(
                     prompt
                 )
+                if episodic
+                else []
             )
 
             gateway = (
@@ -347,10 +278,9 @@ class ConsolidationPipeline:
                                 MemoryType
                                 .SEMANTIC
                             ),
-                            embedding=[
-                                0.0
-                            ]
-                            * 1024,
+                            embedding=await embed_text(
+                                fact["content"]
+                            ),
                             importance_score=(
                                 fact.get(
                                     "importance",

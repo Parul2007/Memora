@@ -9,8 +9,6 @@ from __future__ import annotations
 import logging
 import time
 
-from langchain_huggingface import HuggingFaceEndpoint
-
 from backend.config import settings
 from backend.core.working_memory.attention_window import (
     AttentionWindow,
@@ -28,11 +26,11 @@ class ChainOfThoughtError(Exception):
     """Raised when reasoning generation fails."""
 
 
-from huggingface_hub import AsyncInferenceClient
+from backend.core.llm import create_chat_client
 
 class ChainOfThought:
     def __init__(self) -> None:
-        self.client = AsyncInferenceClient(api_key=settings.hf_api_token)
+        self.client = create_chat_client()
 
     async def reason(
         self,
@@ -125,4 +123,4 @@ class ChainOfThought:
 
             return (
                 "No reasoning trace available."
-            )
+            )

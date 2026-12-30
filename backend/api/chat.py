@@ -82,6 +82,30 @@ def _validate_user(
         )
 
 
+async def _session_owner(session_id: UUID) -> UUID | None:
+    """Return the owner of a session, or None if it doesn't exist yet."""
+    from backend.db.postgres import AsyncSessionLocal
+    from sqlalchemy import text
+
+    async with AsyncSessionLocal() as db:
+        res = await db.execute(
+            text("SELECT user_id FROM sessions WHERE id = :id"),
+            {"id": session_id},
+        )
+        row = res.first()
+        return row.user_id if row else None
+
+
+async def _require_not_foreign(session_id: UUID | None, current_user: UUID) -> bool:
+    """404 if the session belongs to someone else. Returns whether it exists."""
+    if session_id is None:
+        return False
+    owner = await _session_owner(session_id)
+    if owner is not None and owner != current_user:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return owner is not None
+
+
 @router.post(
     "/",
 )
@@ -141,6 +165,7 @@ async def chat_stream(
         current_user,
         chat_request,
     )
+    await _require_not_foreign(chat_request.session_id, current_user)
 
     try:
         chat_request.stream = (
@@ -310,6 +335,13 @@ async def history(
         get_current_user
     ),
 ):
+    if not await _require_not_foreign(session_id, current_user):
+        return {
+            "session_id": str(session_id),
+            "messages": [],
+            "response_time_ms": 0,
+        }
+
     messages = (
         await session_store.get_messages(
             session_id
@@ -336,7 +368,6 @@ async def history(
             messages = []
             for row in rows:
                 metadata = row.metadata if row.metadata else {}
-                print(f"ROW METADATA TYPE: {type(metadata)} VALUE: {metadata}", flush=True)
                 if isinstance(metadata, str):
                     import json
                     try:
@@ -374,6 +405,8 @@ async def end_session(
         get_current_user
     ),
 ):
+    await _require_not_foreign(session_id, current_user)
+
     try:
         consolidate_session.delay(
             str(

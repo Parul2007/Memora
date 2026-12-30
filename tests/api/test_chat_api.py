@@ -65,6 +65,7 @@ async def test_chat_stream_success(async_client: AsyncClient, mock_user_id, over
     mock_bus = AsyncMock()
     mock_bus.process.side_effect = mock_stream_generator
     monkeypatch.setattr(chat, "bus", mock_bus)
+    monkeypatch.setattr(chat, "_session_owner", AsyncMock(return_value=None))
     
     request_data = {
         "user_id": str(mock_user_id),
@@ -83,3 +84,32 @@ async def test_chat_stream_success(async_client: AsyncClient, mock_user_id, over
     assert 'data: {"text": "Hi"}' in text
     assert "event: complete" in text
     assert "data: [DONE]" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method,path", [
+    ("GET", "/api/chat/history/{id}"),
+    ("DELETE", "/api/chat/session/{id}"),
+])
+async def test_other_users_session_is_hidden(async_client: AsyncClient, override_get_current_user, monkeypatch, method, path):
+    from backend.api import chat
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(chat, "_session_owner", AsyncMock(return_value=uuid4()))
+
+    response = await async_client.request(method, path.format(id=uuid4()))
+    assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_cannot_post_into_other_users_session(async_client: AsyncClient, mock_user_id, override_get_current_user, monkeypatch):
+    from backend.api import chat
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(chat, "_session_owner", AsyncMock(return_value=uuid4()))
+
+    response = await async_client.post("/api/chat/stream", json={
+        "user_id": str(mock_user_id),
+        "session_id": str(uuid4()),
+        "content": "Hello!",
+    })
+    assert response.status_code == 404

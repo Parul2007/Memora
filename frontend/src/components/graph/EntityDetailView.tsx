@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Network, Clock, Database, TrendingUp, Link as LinkIcon, AlertCircle, Target, Activity } from 'lucide-react';
+import { X, Network, Clock, TrendingUp, Link as LinkIcon, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../../services/apiClient';
 import useSWR from 'swr';
 
@@ -25,53 +25,14 @@ export default function EntityDetailView({
   onOpenMemory: (id: string) => void;
   onOpenEntity: (id: string) => void;
 }) {
-  const fetcher = (url: string) => apiFetch<any>(url);
-  const { data: intel } = useSWR<any>('/api/intelligence/overview', fetcher);
+  // The API reports "not found" and graph errors as { error } with status 200
+  const fetcher = async (url: string) => {
+    const data = await apiFetch<any>(url);
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
   const profileKey = isOpen && entityName ? `/api/graph/entity/${encodeURIComponent(entityName)}` : null;
   const { data: profile, isLoading: loading } = useSWR<EntityProfile>(profileKey, fetcher);
-
-  const getRelatedIntelligence = () => {
-    if (!intel || !profile) return [];
-    const related: any[] = [];
-    
-    // Gather matching terms
-    const matchStrings = [profile.entity.name.toLowerCase()];
-    profile.related_entities.forEach(r => matchStrings.push(r.text.toLowerCase()));
-    const memoryIds = profile.memory_references.map(m => m.id);
-
-    const checkItems = (items: any[], type: string) => {
-      items?.forEach(item => {
-        let isMatch = false;
-        
-        // 1. Check title/name
-        const itemTitle = (item.title || item.name || '').toLowerCase();
-        if (matchStrings.some(s => itemTitle.includes(s))) isMatch = true;
-
-        // 2. Check evidence/topics
-        if (!isMatch && item.evidence) {
-           if (item.evidence.some((ev: string) => matchStrings.some(s => ev.toLowerCase().includes(s)))) isMatch = true;
-        }
-        if (!isMatch && item.related_topics) {
-           if (item.related_topics.some((t: string) => matchStrings.some(s => t.toLowerCase().includes(s)))) isMatch = true;
-        }
-
-        // 3. Check supporting memories
-        if (!isMatch && item.supporting_memories) {
-           if (item.supporting_memories.some((mId: string) => memoryIds.includes(mId))) isMatch = true;
-        }
-
-        if (isMatch) {
-          related.push({ ...item, type });
-        }
-      });
-    };
-
-    checkItems(intel.concepts, 'Concept');
-    
-    return related;
-  };
-
-  const relatedIntelligence = getRelatedIntelligence();
 
   return (
     <AnimatePresence>
@@ -204,57 +165,6 @@ export default function EntityDetailView({
                     )}
                   </div>
                 </div>
-
-                {/* Connected Intelligence Sections */}
-                {relatedIntelligence.length > 0 && (
-                  <div className="pt-4 border-t border-[#e7e5e4] space-y-4">
-                    <h3 className="font-serif text-sm font-semibold text-[#11120D] flex items-center gap-2">
-                      <Target size={16} className="text-[#1967D2]" /> Connected Intelligence
-                    </h3>
-                    
-                    <div className="space-y-4">
-                      {['Concept'].map(type => {
-                        const items = relatedIntelligence.filter(item => item.type === type);
-                        if (items.length === 0) return null;
-                        
-                        return (
-                          <div key={type} className="bg-white border border-[#e7e5e4] rounded-xl p-4 shadow-sm space-y-3">
-                            <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#A0988A]">
-                              Connected {type}s
-                            </h4>
-                            <div className="space-y-3">
-                              {items.map((item, idx) => (
-                                <div key={idx} className="border-b border-[#F0EFEA] last:border-0 pb-3 last:pb-0">
-                                  <div className="flex justify-between items-start gap-2 mb-1.5">
-                                    <h5 className="font-semibold text-[#11120D] text-sm truncate">{item.title || item.name}</h5>
-                                    {item.confidence && (
-                                      <span className="text-[8px] uppercase font-bold tracking-wider px-1 py-0.5 bg-[#E8F0FE] text-[#1967D2] rounded flex-shrink-0">
-                                        Conf: {Math.round(item.confidence * 100)}%
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="flex flex-wrap gap-2 text-[10px] text-[#565449]">
-                                    {item.evidence && (
-                                      <div className="flex items-center gap-1">
-                                        <Database size={10} /> {item.evidence.length} Evidence
-                                      </div>
-                                    )}
-                                    {(item.status || item.momentum || item.activity_level) && (
-                                      <div className="flex items-center gap-1">
-                                        <Activity size={10} /> Status: {item.status || item.momentum || item.activity_level}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
               </div>
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-[#A0988A] py-12">

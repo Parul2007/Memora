@@ -70,7 +70,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT id, content, created_at, importance_score
                 FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at ASC
                 LIMIT 5
             """),
@@ -104,7 +104,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT id, content, memory_type, created_at
                 FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC
                 LIMIT 5
             """),
@@ -131,7 +131,7 @@ class DashboardIntelligenceService:
         last_memory = await session.execute(
             text("""
                 SELECT id, content FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC LIMIT 1
             """),
             {"uid": uid},
@@ -151,7 +151,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT memory_type, COUNT(*) as cnt
                 FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 GROUP BY memory_type
                 ORDER BY cnt DESC LIMIT 1
             """),
@@ -169,7 +169,7 @@ class DashboardIntelligenceService:
         last_search = await session.execute(
             text("""
                 SELECT content FROM memories
-                WHERE user_id = :uid AND memory_type = 'semantic'
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW()) AND memory_type = 'semantic'
                 ORDER BY created_at DESC LIMIT 1
             """),
             {"uid": uid},
@@ -185,7 +185,7 @@ class DashboardIntelligenceService:
         oldest = await session.execute(
             text("""
                 SELECT created_at FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at ASC LIMIT 1
             """),
             {"uid": uid},
@@ -204,24 +204,24 @@ class DashboardIntelligenceService:
     async def _memory_inbox(self, session: AsyncSession, uid: UUID) -> dict:
         # Fading = memories older than 7 days
         fading = await session.scalar(
-            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND created_at < NOW() - INTERVAL '7 days'"),
+            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND (expires_at IS NULL OR expires_at > NOW()) AND created_at < NOW() - INTERVAL '7 days'"),
             {"uid": uid},
         )
         # Orphaned = low importance score (< 0.3)
         orphaned = await session.scalar(
-            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND importance_score < 0.3"),
+            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND (expires_at IS NULL OR expires_at > NOW()) AND importance_score < 0.3"),
             {"uid": uid},
         )
         # Conflicting = mid-importance band (0.3–0.5)
         conflicting = await session.scalar(
-            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND importance_score BETWEEN 0.3 AND 0.5"),
+            text("SELECT COUNT(*) FROM memories WHERE user_id=:uid AND (expires_at IS NULL OR expires_at > NOW()) AND importance_score BETWEEN 0.3 AND 0.5"),
             {"uid": uid},
         )
         # Unlinked = no metadata
         unlinked = await session.scalar(
             text("""
                 SELECT COUNT(*) FROM memories
-                WHERE user_id=:uid
+                WHERE user_id=:uid AND (expires_at IS NULL OR expires_at > NOW())
                 AND (metadata IS NULL OR metadata::text = '{}' OR metadata::text = 'null')
             """),
             {"uid": uid},
@@ -239,7 +239,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT DATE(created_at) as day, COUNT(*) as cnt
                 FROM memories
-                WHERE user_id = :uid AND created_at >= NOW() - INTERVAL '30 days'
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW()) AND created_at >= NOW() - INTERVAL '30 days'
                 GROUP BY day
                 ORDER BY day ASC
             """),
@@ -259,7 +259,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT memory_type, COUNT(*) as cnt
                 FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 GROUP BY memory_type
                 ORDER BY cnt DESC
             """),
@@ -281,7 +281,7 @@ class DashboardIntelligenceService:
             text("""
                 SELECT memory_type, COUNT(*) as cnt
                 FROM memories
-                WHERE user_id = :uid
+                WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW())
                 GROUP BY memory_type
                 ORDER BY cnt DESC
                 LIMIT 6

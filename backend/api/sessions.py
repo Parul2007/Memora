@@ -47,7 +47,7 @@ async def _summarize_session(session_id: UUID, user_id: UUID):
             await db.execute(
                 text("""
                     UPDATE sessions 
-                    SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('summary', :summary)
+                    SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('summary', CAST(:summary AS text))
                     WHERE id = :session_id AND user_id = :user_id
                 """),
                 {"summary": summary, "session_id": session_id, "user_id": user_id}
@@ -168,7 +168,7 @@ async def delete_session(
     try:
         from backend.db.postgres import AsyncSessionLocal
         async with AsyncSessionLocal() as db:
-            await db.execute(
+            result = await db.execute(
                 text("""
                     DELETE FROM sessions
                     WHERE id = :session_id AND user_id = :user_id
@@ -176,6 +176,13 @@ async def delete_session(
                 {"session_id": session_id, "user_id": current_user},
             )
             await db.commit()
+
+        if result.rowcount:
+            from backend.core.working_memory.session_store import session_store
+            try:
+                await session_store.clear_session(session_id)
+            except Exception:
+                logger.warning("clear_session_cache_failed: session=%s", session_id)
         return {"status": "deleted"}
 
     except Exception as exc:

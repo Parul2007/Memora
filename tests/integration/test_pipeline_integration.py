@@ -25,18 +25,12 @@ def raw_payload():
     }
 
 @pytest.mark.asyncio
-@patch("sqlalchemy.ext.asyncio.create_async_engine")
-@patch("sqlalchemy.ext.asyncio.async_sessionmaker")
 @patch("backend.core.perception.parser.parse")
 @patch("backend.core.long_term_memory.ingestion.gateway.MemoryIngestionGateway")
 async def test_end_to_end_cognitive_pipeline(
-    mock_gateway_class, mock_parse, mock_sessionmaker, mock_engine, raw_payload
+    mock_gateway_class, mock_parse, raw_payload
 ):
-    # 1. Mock DB Engine
-    mock_engine_instance = AsyncMock()
-    mock_engine.return_value = mock_engine_instance
-    
-    # 2. Mock Parsing (Simulate AI categorizing as Episodic memory)
+    # 1. Mock Parsing (Simulate AI categorizing as Episodic memory)
     mock_perception = PerceptionResult(
         text=raw_payload["content"],
         embedding=[0.5] * 1024,
@@ -46,7 +40,7 @@ async def test_end_to_end_cognitive_pipeline(
     )
     mock_parse.return_value = mock_perception
     
-    # 3. Mock Gateway Ingestion (Simulate successful write to postgres/neo4j and event publication)
+    # 2. Mock Gateway Ingestion (Simulate successful write to postgres/neo4j and event publication)
     mock_gateway_instance = AsyncMock()
     
     class MockMemory:
@@ -80,12 +74,36 @@ async def test_end_to_end_cognitive_pipeline(
     assert memory_create_arg.memory_type == MemoryType.EPISODIC
     assert len(memory_create_arg.embedding) == 1024
     assert memory_create_arg.entities == ["tennis", "weekends"]
-    
-    # C. Ensure engine cleanup
-    mock_engine_instance.dispose.assert_called_once()
 
 @pytest.mark.asyncio
 async def test_malformed_payload_rejected():
     result = await _async_index_memory("not valid json")
     assert result["status"] == "malformed"
     assert "Invalid JSON string" in result["message"]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_task_connections_are_closed(fails):
+    from backend.db.postgres import task_session_var
+    from backend.workers import task_runtime
+
+    engine = AsyncMock()
+
+    async def operation():
+        assert task_session_var.get() is not None
+        if fails:
+            raise RuntimeError("boom")
+        return "done"
+
+    with patch.object(task_runtime, "create_async_engine", return_value=engine), \
+         patch.object(task_runtime, "close_redis", AsyncMock()) as close_redis, \
+         patch.object(task_runtime, "close_neo4j", AsyncMock()) as close_neo4j:
+        if fails:
+            with pytest.raises(RuntimeError):
+                task_runtime.run_async_task(operation)
+        else:
+            assert task_runtime.run_async_task(operation) == "done"
+
+    engine.dispose.assert_awaited_once()
+    close_redis.assert_awaited_once()
+    close_neo4j.assert_awaited_once()

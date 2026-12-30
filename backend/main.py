@@ -160,8 +160,18 @@ async def lifespan(
             
             from backend.db.neo4j_client import init_neo4j, close_neo4j
             from backend.db.qdrant_client import init_qdrant, close_qdrant
-            await init_neo4j()
-            await init_qdrant()
+
+            # PostgreSQL is required. Neo4j and Qdrant are not: if one is
+            # paused or unreachable the API still starts, /health/ready
+            # reports it, and the clients reconnect on a later request.
+            for name, init in (("neo4j", init_neo4j), ("qdrant", init_qdrant)):
+                try:
+                    await init()
+                except Exception:
+                    logger.exception(
+                        "Optional service unavailable at startup",
+                        service=name,
+                    )
 
         load_models()
 

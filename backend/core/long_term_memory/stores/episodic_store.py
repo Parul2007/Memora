@@ -199,6 +199,7 @@ class EpisodicStore:
                 FROM memories
                 WHERE user_id = :user_id
                   AND memory_type = 'episodic'
+                  AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC
                 LIMIT :limit OFFSET :offset
                 """

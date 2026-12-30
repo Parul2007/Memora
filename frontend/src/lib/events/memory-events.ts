@@ -48,6 +48,7 @@ const MAX_RECONNECT_ATTEMPTS = 10;
 const BASE_RECONNECT_DELAY = 1000;
 let activeSSE: EventSource | null = null;
 let isInitialized = false;
+let connectAttempt = 0;
 
 async function connectSSE() {
     if (typeof window === 'undefined') return;
@@ -59,6 +60,9 @@ async function connectSSE() {
         activeSSE = null;
     }
     
+    // If another connect starts while we wait for the token, that one wins
+    const attempt = ++connectAttempt;
+
     let token = '';
     try {
         const { data } = await supabase.auth.getSession();
@@ -67,12 +71,17 @@ async function connectSSE() {
         console.error('[SSE] Failed to retrieve session token:', e);
     }
     
-    const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    if (attempt !== connectAttempt) return;
+    
+    const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://memora-production-1232.up.railway.app';
+    // Nothing to stream until someone signs in (local dev accepts no token).
+    if (!token && !BASE_URL.includes('localhost')) return;
+
     const url = token 
         ? `${BASE_URL}/api/events/stream?token=${encodeURIComponent(token)}`
         : `${BASE_URL}/api/events/stream`;
         
-    console.log('[SSE] Connecting to:', url);
+    console.log('[SSE] Connecting');
     const sse = new EventSource(url);
     activeSSE = sse;
     
@@ -132,6 +141,19 @@ export function initializeGlobalReactivity() {
     window.addEventListener('beforeunload', () => {
         if (activeSSE) {
             activeSSE.close();
+            activeSSE = null;
+        }
+    });
+
+    // Connect after sign-in, reconnect with a refreshed token, stop on sign-out
+    supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+            if (event === 'SIGNED_IN' && activeSSE) return;
+            sseReconnectAttempts = 0;
+            setTimeout(connectSSE, 0);
+        } else if (event === 'SIGNED_OUT') {
+            connectAttempt++;
+            activeSSE?.close();
             activeSSE = null;
         }
     });

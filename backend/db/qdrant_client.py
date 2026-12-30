@@ -21,6 +21,7 @@ from qdrant_client.models import Distance
 from qdrant_client.models import FieldCondition
 from qdrant_client.models import Filter
 from qdrant_client.models import MatchValue
+from qdrant_client.models import PayloadSchemaType
 from qdrant_client.models import PointStruct
 from qdrant_client.models import VectorParams
 
@@ -86,6 +87,13 @@ async def init_qdrant() -> None:
                     distance=Distance.COSINE,
                 ),
             )
+
+        # Qdrant Cloud rejects filtered searches on fields without an index
+        await qdrant.create_payload_index(
+            collection_name=settings.qdrant_collection_name,
+            field_name="user_id",
+            field_schema=PayloadSchemaType.KEYWORD,
+        )
 
         logger.info(
             "Qdrant collection '%s' ready",

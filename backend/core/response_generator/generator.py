@@ -11,8 +11,6 @@ import time
 from collections.abc import AsyncGenerator
 from typing import Union
 
-from langchain_huggingface import HuggingFaceEndpoint
-
 from backend.config import settings
 from backend.core.working_memory.attention_window import (
     AttentionWindow,
@@ -33,11 +31,11 @@ class ResponseGeneratorError(Exception):
     """Raised when response generation fails."""
 
 
-from huggingface_hub import AsyncInferenceClient
+from backend.core.llm import create_chat_client
 
 class ResponseGenerator:
     def __init__(self) -> None:
-        self.client = AsyncInferenceClient(api_key=settings.hf_api_token)
+        self.client = create_chat_client()
 
     def _format_prompt(
         self,
@@ -249,4 +247,4 @@ class ResponseGenerator:
         except Exception:
             logger.exception("summary_generation_failed")
             return "Summary unavailable."
-
+

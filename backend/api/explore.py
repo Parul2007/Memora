@@ -13,7 +13,7 @@ async def get_overview(
     response: Response,
     current_user: UUID = Depends(get_current_user)
 ):
-    response.headers["Cache-Control"] = "public, max-age=60"
+    response.headers["Cache-Control"] = "private, max-age=60"
     service = ExploreService()
     try:
         data = await service.get_overview(current_user)
@@ -27,7 +27,7 @@ async def get_projects(
     response: Response,
     current_user: UUID = Depends(get_current_user)
 ):
-    response.headers["Cache-Control"] = "public, max-age=300"
+    response.headers["Cache-Control"] = "private, max-age=300"
     service = ExploreService()
     try:
         data = await service.get_projects(current_user)
@@ -40,7 +40,7 @@ async def get_domains(
     response: Response,
     current_user: UUID = Depends(get_current_user)
 ):
-    response.headers["Cache-Control"] = "public, max-age=3600"
+    response.headers["Cache-Control"] = "private, max-age=3600"
     service = ExploreService()
     try:
         data = await service.get_domains(current_user)
@@ -53,7 +53,7 @@ async def get_workstreams(
     response: Response,
     current_user: UUID = Depends(get_current_user)
 ):
-    response.headers["Cache-Control"] = "public, max-age=60"
+    response.headers["Cache-Control"] = "private, max-age=60"
     service = ExploreService()
     try:
         data = await service.get_workstreams(current_user)

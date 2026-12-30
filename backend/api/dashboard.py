@@ -240,7 +240,7 @@ async def summary(
         recent_events=completed,
         emotional_baseline=baseline,
         top_concepts=[
-            c["name"]
+            c.content
             for c in habits[
                 :5
             ]

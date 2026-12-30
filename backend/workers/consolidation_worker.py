@@ -6,13 +6,13 @@ Background session consolidation worker.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from uuid import UUID
 
 from backend.workers.celery_app import (
     celery_app,
 )
+from backend.workers.task_runtime import run_async_task
 
 
 logger = logging.getLogger(__name__)
@@ -48,21 +48,17 @@ def consolidate_session(
             ConsolidationPipeline()
         )
 
-        result = asyncio.run(
-            pipeline.run(
-                UUID(
-                    session_id
-                ),
-                UUID(
-                    user_id
-                ),
+        result = run_async_task(
+            lambda: pipeline.run(
+                UUID(session_id),
+                UUID(user_id),
             )
         )
 
         facts_extracted = int(
             getattr(
                 result,
-                "facts_extracted",
+                "new_semantic_facts",
                 0,
             )
             if result
@@ -117,4 +113,4 @@ def auto_consolidate_stale_sessions() -> None:
                 logger.info("Auto-consolidating session %s", row.id)
                 consolidate_session.delay(str(row.id), str(row.user_id))
 
-    asyncio.run(_find_and_trigger())
+    run_async_task(_find_and_trigger)

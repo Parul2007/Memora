@@ -2,6 +2,9 @@
 
 # start.sh - Entrypoint for Memora services
 # Uses the first argument, or RAILWAY_SERVICE_ROLE env var, defaulting to 'web'
+# Deployments must opt in to development mode: it accepts requests without a login.
+export APP_ENV="${APP_ENV:-production}"
+
 ROLE=${1:-${RAILWAY_SERVICE_ROLE:-web}}
 
 if [ "$ROLE" = "worker" ]; then

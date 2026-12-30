@@ -83,6 +83,7 @@ SEARCH_VECTOR = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'procedural'
+        AND (expires_at IS NULL OR expires_at > NOW())
     ORDER BY
         embedding <=> CAST(:embedding AS vector)
     LIMIT :top_k
@@ -126,6 +127,7 @@ TOP_HABITS = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'procedural'
+        AND (expires_at IS NULL OR expires_at > NOW())
     ORDER BY
         importance_score DESC,
         access_count DESC
@@ -194,6 +196,7 @@ class ProceduralStore:
                 FROM memories
                 WHERE user_id = :user_id
                   AND memory_type = 'procedural'
+                  AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC
                 LIMIT :limit OFFSET :offset
                 """

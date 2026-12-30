@@ -44,7 +44,7 @@ class ExploreService:
         # Using a fixed quick estimate for the overview, or running a light postgres query
         async with AsyncSessionLocal() as pg_session:
             recent_mems = await pg_session.execute(
-                text("SELECT id FROM memories WHERE user_id = :uid ORDER BY updated_at DESC LIMIT 20"),
+                text("SELECT id FROM memories WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY updated_at DESC LIMIT 20"),
                 {"uid": user_id}
             )
             mem_ids = [str(r.id) for r in recent_mems.fetchall()]
@@ -147,7 +147,7 @@ class ExploreService:
         """
         async with AsyncSessionLocal() as pg_session:
             recent_mems = await pg_session.execute(
-                text("SELECT id, content FROM memories WHERE user_id = :uid ORDER BY updated_at DESC LIMIT 15"),
+                text("SELECT id, content FROM memories WHERE user_id = :uid AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY updated_at DESC LIMIT 15"),
                 {"uid": user_id}
             )
             mems = recent_mems.fetchall()

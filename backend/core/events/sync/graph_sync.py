@@ -14,12 +14,15 @@ MAX_RETRIES = 3
 BASE_RETRY_DELAY = 1.0  # seconds
 MAX_RETRY_DELAY = 10.0  # seconds
 
-async def _with_retry(coro, operation_name: str, event_id: str):
-    """Execute a coroutine with exponential backoff retry."""
+async def _with_retry(operation, operation_name: str, event_id: str):
+    """Call an async function, retrying with exponential backoff.
+
+    Takes the function, not a coroutine: a coroutine can only be awaited once.
+    """
     last_exception = None
     for attempt in range(MAX_RETRIES + 1):
         try:
-            return await coro
+            return await operation()
         except Exception as e:
             last_exception = e
             if attempt < MAX_RETRIES:
@@ -70,7 +73,7 @@ async def handle_graph_sync(event: DomainEvent):
         logger.info(f"Graph sync completed for memory {memory.id}")
     
     try:
-        await _with_retry(_do_graph_sync(), "Graph sync", event.event_id)
+        await _with_retry(_do_graph_sync, "Graph sync", event.event_id)
     except Exception as e:
         logger.error(f"Graph sync permanently failed for event {event.event_id}: {e}", exc_info=True)
         raise  # Re-raise for DLQ wrapper in event_router.py

@@ -84,6 +84,7 @@ SEARCH_VECTOR = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'semantic'
+        AND (expires_at IS NULL OR expires_at > NOW())
     ORDER BY
         embedding <=> CAST(:embedding AS vector)
     LIMIT :top_k
@@ -135,6 +136,7 @@ GET_ALL = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'semantic'
+        AND (expires_at IS NULL OR expires_at > NOW())
     ORDER BY
         updated_at DESC
     """
@@ -148,6 +150,7 @@ GET_BY_SESSION = text(
     WHERE
         user_id = :user_id
         AND memory_type = 'semantic'
+        AND (expires_at IS NULL OR expires_at > NOW())
         AND metadata->>'session_id' = :session_id
     ORDER BY
         updated_at DESC
@@ -217,6 +220,7 @@ class SemanticStore:
                 FROM memories
                 WHERE user_id = :user_id
                   AND memory_type = 'semantic'
+                  AND (expires_at IS NULL OR expires_at > NOW())
                 ORDER BY created_at DESC
                 LIMIT :limit OFFSET :offset
                 """

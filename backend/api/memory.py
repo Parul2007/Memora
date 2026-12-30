@@ -315,33 +315,27 @@ async def memory_stats(
         get_current_user
     ),
 ):
-    stats = {}
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            text(
+                """
+                SELECT memory_type, COUNT(*) AS total
+                FROM memories
+                WHERE user_id = :uid
+                AND (expires_at IS NULL OR expires_at > NOW())
+                GROUP BY memory_type
+                """
+            ),
+            {"uid": current_user},
+        )
+        counts = {row.memory_type: row.total for row in result}
 
-    total = 0
-
-    for (
-        memory_type,
-        store,
-    ) in stores.items():
-        try:
-            count = await store.count(
-                current_user
-            )
-
-        except Exception:
-            count = 0
-
-        stats[
-            memory_type.value
-        ] = count
-
-        total += count
-
-    stats[
-        "total"
-    ] = total
+    stats = {t.value: counts.get(t.value, 0) for t in MemoryType}
+    stats["total"] = sum(stats.values())
 
     return stats
+
+
 from backend.models.memory import MemoryCreate
 from pydantic import BaseModel
 

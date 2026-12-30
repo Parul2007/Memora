@@ -1,33 +1,23 @@
 """
 backend/core/retrieval_engine/query_analyzer.py
 
-Analyzes user retrieval intent using Mistral-7B via HF Inference API.
+Analyzes user retrieval intent with the fast chat model.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from typing import Literal
 
-import httpx
 from pydantic import BaseModel, Field
 
-from backend.config import settings
+from backend.core.llm import complete_text
 from backend.models.memory import MemoryType
 from backend.models.message import PerceptionResult
 
 
 logger = logging.getLogger(__name__)
-
-
-HF_URL = (
-    f"https://router.huggingface.co/hf-inference/models/"
-    f"{settings.llm_fast_model_name}"
-)
-
-MAX_RETRIES = 3
 
 
 class QueryAnalyzerError(Exception):
@@ -75,8 +65,10 @@ class QueryAnalyzer:
                 entities=entities,
             )
 
-            response = await self._call_mistral(
-                payload
+            response = await complete_text(
+                payload,
+                max_tokens=300,
+                timeout=45.0,
             )
 
             parsed = self._parse_response(
@@ -123,89 +115,6 @@ class QueryAnalyzer:
             '"requires_multi_hop": bool,'
             '"temporal_filter": null|"recent"|"historical"'
             "}"
-        )
-
-    async def _call_mistral(
-        self,
-        prompt: str,
-    ) -> str:
-        headers = {
-            "Authorization": (
-                f"Bearer {settings.hf_api_token}"
-            )
-        }
-
-        payload = {
-            "inputs": prompt,
-            "parameters": {
-                "max_new_tokens": 300,
-                "temperature": 0.1,
-            },
-        }
-
-        async with httpx.AsyncClient(
-            timeout=45.0,
-        ) as client:
-            for attempt in range(
-                MAX_RETRIES
-            ):
-                response = await client.post(
-                    HF_URL,
-                    headers=headers,
-                    json=payload,
-                )
-
-                if response.status_code == 503:
-                    if (
-                        attempt
-                        < MAX_RETRIES - 1
-                    ):
-                        await asyncio.sleep(
-                            2**attempt
-                        )
-                        continue
-
-                try:
-                    response.raise_for_status()
-                except httpx.HTTPStatusError as e:
-                    logger.error("HF Inference API Error!")
-                    logger.error(f"URL: {response.request.url}")
-                    logger.error(f"Method: {response.request.method}")
-                    # Hide token in headers log
-                    safe_headers = dict(response.request.headers)
-                    if "authorization" in safe_headers:
-                        safe_headers["authorization"] = "Bearer ***"
-                    logger.error(f"Headers: {safe_headers}")
-                    logger.error(f"Payload: {payload}")
-                    logger.error(f"Status: {response.status_code}")
-                    logger.error(f"Response Body: {response.text}")
-                    if response.status_code in (401, 403):
-                        logger.error(
-                            "Hugging Face API returned %s (Unauthorized/Forbidden) during query analysis. "
-                            "This usually means the configured model requires gated access, or the HF_API_TOKEN is invalid/lacks permissions.\n"
-                            "Model: %s\n"
-                            "To resolve this, please either:\n"
-                            "1. Request and accept model license terms at: https://huggingface.co/%s\n"
-                            "   And ensure your HF_API_TOKEN has 'Read' permission.\n"
-                            "2. Switch to an open-access equivalent model (e.g. Qwen/Qwen2.5-7B-Instruct) in your .env.",
-                            response.status_code,
-                            settings.llm_fast_model_name,
-                            settings.llm_fast_model_name
-                        )
-                    if response.status_code == 400:
-                        raise QueryAnalyzerError(f"HF Inference 400 Bad Request: {response.text}") from e
-                    raise
-
-                data = response.json()
-
-                if isinstance(data, list):
-                    return data[0].get("generated_text", "").strip()
-
-                if isinstance(data, dict):
-                    return data.get("generated_text", "").strip()
-
-        raise QueryAnalyzerError(
-            "Inference failed"
         )
 
     def _parse_response(

@@ -106,8 +106,21 @@ export default function ChatMainArea() {
     const trimmedInput = inputValue.trim();
     if (trimmedInput.startsWith('/')) {
       if (trimmedInput === '/export') {
-        window.open('/api/sessions/export/all', '_blank');
         setInputValue('');
+        try {
+          const data = await apiFetch('/api/sessions/export/all');
+          const url = URL.createObjectURL(
+            new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+          );
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'memora_all_sessions_export.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          console.error('Export failed:', err);
+          alert('Export failed. Please try again.');
+        }
         return;
       }
     }

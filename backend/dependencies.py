@@ -177,7 +177,7 @@ async def get_current_user(
         ValueError,
         AuthError,
     ) as exc:
-        logger.warning(f"Auth: Token validation failed: {exc} | Token used: {token[:15]}... | Secret/URL configured: {settings.supabase_jwt_secret[:10] if settings.supabase_jwt_secret else 'N/A'}/{settings.supabase_url}")
+        logger.warning("Auth: Token validation failed: %s", exc)
         raise HTTPException(
             status_code=(
                 status.HTTP_401_UNAUTHORIZED

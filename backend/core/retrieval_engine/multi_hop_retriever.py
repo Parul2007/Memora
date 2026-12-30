@@ -197,6 +197,7 @@ class MultiHopRetriever:
                 collection_name="memories",
                 query_vector=query.query_embedding,
                 limit=10,
+                with_vectors=True,
                 query_filter=Filter(
                     must=[
                         FieldCondition(
@@ -217,13 +218,20 @@ class MultiHopRetriever:
                             id=point.id,
                             user_id=query.user_id,
                             content=point.payload.get("content", ""),
+                            embedding=point.vector,
                             memory_type=MemoryType(point.payload.get("memory_type", "semantic")),
                             entities=point.payload.get("entities", []),
                             importance_score=point.payload.get("importance_score", 0.0),
+                            emotional_weight=point.payload.get("emotional_weight", 0.0),
+                            created_at=point.payload["created_at"],
+                            updated_at=point.payload["updated_at"],
                             metadata=point.payload.get("metadata", {})
                         )
                         memories.append(memory)
                     except Exception:
+                        logger.warning(
+                            "cold_memory_skipped: %s", point.id, exc_info=True
+                        )
                         continue
                         
             return memories
