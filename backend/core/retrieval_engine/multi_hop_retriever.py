@@ -109,16 +109,9 @@ class MultiHopRetriever:
                     ]
                 )
 
-            ranked = sorted(
+            ranked = self._closest(
                 merged,
-                key=lambda m: float(
-                    getattr(
-                        m,
-                        "importance_score",
-                        0.0,
-                    )
-                ),
-                reverse=True,
+                query.query_embedding,
             )[
                 :settings.max_retrieval_candidates
             ]
@@ -329,6 +322,26 @@ class MultiHopRetriever:
             list(entities),
             query.user_id,
         )
+
+    @staticmethod
+    def _closest(
+        memories: list[Memory],
+        query_embedding: list[float],
+    ) -> list[Memory]:
+        """
+        Order by similarity to the question. Importance only counts later, when
+        the shortlist is scored: cutting by importance here would drop the
+        memory that answers the question whenever it isn't an important one.
+        """
+
+        def similarity(memory: Memory) -> float:
+            # Embeddings are stored normalised, so this is the cosine
+            return sum(
+                a * b
+                for a, b in zip(query_embedding, memory.embedding or [])
+            )
+
+        return sorted(memories, key=similarity, reverse=True)
 
     @staticmethod
     def _deduplicate(

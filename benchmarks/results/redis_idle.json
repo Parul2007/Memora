@@ -1,0 +1,24 @@
+{
+  "separate_worker": {
+    "per_minute": 96.5,
+    "per_month": 4168800,
+    "commands": {
+      "set": 1,
+      "ping": 9,
+      "evalsha": 1,
+      "zrevrangebyscore": 1,
+      "get": 1,
+      "brpop": 119,
+      "publish": 60,
+      "del": 1
+    }
+  },
+  "api": {
+    "per_minute": 0.0,
+    "per_month": 0,
+    "commands": {}
+  },
+  "before_per_month": 4168800,
+  "after_per_month": 0,
+  "reduction_percent": 100.0
+}

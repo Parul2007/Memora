@@ -1,0 +1,802 @@
+[
+ {
+  "id": 0,
+  "fact": "Asha is allergic to peanuts and carries an EpiPen",
+  "type": "semantic",
+  "question": "Is there any food I need to avoid?",
+  "importance": 0.68,
+  "age_days": 143
+ },
+ {
+  "id": 1,
+  "fact": "Asha loves peanut-free Thai food, especially green curry",
+  "type": "semantic",
+  "question": "What should I order for dinner tonight?",
+  "importance": 0.88,
+  "age_days": 119
+ },
+ {
+  "id": 2,
+  "fact": "Asha tried a new ramen place in Indiranagar on Saturday",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.68,
+  "age_days": 150
+ },
+ {
+  "id": 3,
+  "fact": "Asha's sister Meera is getting married in February",
+  "type": "semantic",
+  "question": "Any family events coming up?",
+  "importance": 0.54,
+  "age_days": 131
+ },
+ {
+  "id": 4,
+  "fact": "Asha's brother Rohan works as a pilot",
+  "type": "semantic",
+  "question": "What does my brother do for a living?",
+  "importance": 0.69,
+  "age_days": 157
+ },
+ {
+  "id": 5,
+  "fact": "Asha's mother retired from teaching last year",
+  "type": "semantic",
+  "question": null,
+  "importance": 0.85,
+  "age_days": 24
+ },
+ {
+  "id": 6,
+  "fact": "Asha's father likes growing tomatoes on the terrace",
+  "type": "semantic",
+  "question": "What hobby does my dad have?",
+  "importance": 0.67,
+  "age_days": 36
+ },
+ {
+  "id": 7,
+  "fact": "Asha booked flights to Lisbon for the first week of May",
+  "type": "episodic",
+  "question": "When am I travelling to Portugal?",
+  "importance": 0.5,
+  "age_days": 177
+ },
+ {
+  "id": 8,
+  "fact": "Asha visited Lisbon once before in 2019",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.77,
+  "age_days": 152
+ },
+ {
+  "id": 9,
+  "fact": "Asha prefers window seats on long flights",
+  "type": "semantic",
+  "question": "Which seat should I pick on the plane?",
+  "importance": 0.94,
+  "age_days": 115
+ },
+ {
+  "id": 10,
+  "fact": "Asha gets motion sickness on boats",
+  "type": "semantic",
+  "question": "Would a sailing trip suit me?",
+  "importance": 0.78,
+  "age_days": 157
+ },
+ {
+  "id": 11,
+  "fact": "Asha's passport expires in August 2027",
+  "type": "semantic",
+  "question": "How long is my travel document valid?",
+  "importance": 0.78,
+  "age_days": 159
+ },
+ {
+  "id": 12,
+  "fact": "Asha works as a data engineer at a logistics company",
+  "type": "semantic",
+  "question": "What is my job?",
+  "importance": 0.46,
+  "age_days": 135
+ },
+ {
+  "id": 13,
+  "fact": "Asha's manager is called Vikram",
+  "type": "semantic",
+  "question": "Who do I report to?",
+  "importance": 0.48,
+  "age_days": 9
+ },
+ {
+  "id": 14,
+  "fact": "Asha's teammate Leena owns the billing service",
+  "type": "semantic",
+  "question": "Who should I ask about invoices code?",
+  "importance": 0.55,
+  "age_days": 61
+ },
+ {
+  "id": 15,
+  "fact": "Asha's team moved from Airflow to Dagster in March",
+  "type": "episodic",
+  "question": "Which tool do we use now to schedule pipelines?",
+  "importance": 0.75,
+  "age_days": 118
+ },
+ {
+  "id": 16,
+  "fact": "Asha's team stores raw events in S3",
+  "type": "semantic",
+  "question": "Where do the unprocessed logs live?",
+  "importance": 0.61,
+  "age_days": 151
+ },
+ {
+  "id": 17,
+  "fact": "Asha's team uses Snowflake as the data warehouse",
+  "type": "semantic",
+  "question": "Which warehouse do our reports run on?",
+  "importance": 0.87,
+  "age_days": 132
+ },
+ {
+  "id": 18,
+  "fact": "Asha wrote a dbt tutorial for new joiners",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.57,
+  "age_days": 75
+ },
+ {
+  "id": 19,
+  "fact": "Asha fixed an outage caused by an expired TLS certificate",
+  "type": "episodic",
+  "question": "What broke production that time?",
+  "importance": 0.7,
+  "age_days": 169
+ },
+ {
+  "id": 20,
+  "fact": "Asha has a performance review on 14 June",
+  "type": "semantic",
+  "question": "When will my work be evaluated?",
+  "importance": 0.49,
+  "age_days": 167
+ },
+ {
+  "id": 21,
+  "fact": "Asha wants to become a staff engineer within two years",
+  "type": "semantic",
+  "question": "What is my long-term career goal?",
+  "importance": 0.59,
+  "age_days": 141
+ },
+ {
+  "id": 22,
+  "fact": "Asha is learning Rust in the evenings",
+  "type": "procedural",
+  "question": "Which programming language am I picking up?",
+  "importance": 0.95,
+  "age_days": 21
+ },
+ {
+  "id": 23,
+  "fact": "Asha already knows Python and SQL well",
+  "type": "semantic",
+  "question": "What languages am I strong in?",
+  "importance": 0.8,
+  "age_days": 80
+ },
+ {
+  "id": 24,
+  "fact": "Asha finds Java verbose and avoids it",
+  "type": "semantic",
+  "question": null,
+  "importance": 0.83,
+  "age_days": 131
+ },
+ {
+  "id": 25,
+  "fact": "Asha uses Neovim with a dark theme",
+  "type": "procedural",
+  "question": "What editor do I code in?",
+  "importance": 0.59,
+  "age_days": 17
+ },
+ {
+  "id": 26,
+  "fact": "Asha writes tests before the code when fixing bugs",
+  "type": "procedural",
+  "question": "How do I usually approach a defect?",
+  "importance": 0.73,
+  "age_days": 27
+ },
+ {
+  "id": 27,
+  "fact": "Asha reviews pull requests first thing in the morning",
+  "type": "procedural",
+  "question": "When do I look at other people's code?",
+  "importance": 0.65,
+  "age_days": 74
+ },
+ {
+  "id": 28,
+  "fact": "Asha blocks Friday afternoons for deep work",
+  "type": "procedural",
+  "question": "When should nobody book me for meetings?",
+  "importance": 0.64,
+  "age_days": 4
+ },
+ {
+  "id": 29,
+  "fact": "Asha has a stand-up meeting at 10 every weekday",
+  "type": "semantic",
+  "question": "What time is the daily sync?",
+  "importance": 0.87,
+  "age_days": 0
+ },
+ {
+  "id": 30,
+  "fact": "Asha runs 5 km three times a week",
+  "type": "procedural",
+  "question": "How often do I exercise?",
+  "importance": 0.56,
+  "age_days": 13
+ },
+ {
+  "id": 31,
+  "fact": "Asha finished the Bengaluru half marathon in 2 hours 10 minutes",
+  "type": "episodic",
+  "question": "What was my race time?",
+  "importance": 0.68,
+  "age_days": 101
+ },
+ {
+  "id": 32,
+  "fact": "Asha hurt her left knee while hiking in Coorg",
+  "type": "episodic",
+  "question": "Which injury should I be careful about?",
+  "importance": 0.66,
+  "age_days": 144
+ },
+ {
+  "id": 33,
+  "fact": "Asha sees a physiotherapist on Tuesdays",
+  "type": "procedural",
+  "question": null,
+  "importance": 0.76,
+  "age_days": 172
+ },
+ {
+  "id": 34,
+  "fact": "Asha sleeps badly after drinking coffee past 4 pm",
+  "type": "semantic",
+  "question": "Why might I have been awake all night?",
+  "importance": 0.58,
+  "age_days": 22
+ },
+ {
+  "id": 35,
+  "fact": "Asha drinks filter coffee every morning",
+  "type": "procedural",
+  "question": "What do I have to start my day?",
+  "importance": 0.61,
+  "age_days": 3
+ },
+ {
+  "id": 36,
+  "fact": "Asha is vegetarian but eats eggs",
+  "type": "semantic",
+  "question": "Can I have the chicken biryani?",
+  "importance": 0.93,
+  "age_days": 30
+ },
+ {
+  "id": 37,
+  "fact": "Asha's favourite dessert is mango kulfi",
+  "type": "semantic",
+  "question": "What sweet should we get for my birthday?",
+  "importance": 0.52,
+  "age_days": 180
+ },
+ {
+  "id": 38,
+  "fact": "Asha's birthday is on 9 October",
+  "type": "semantic",
+  "question": "When do I turn a year older?",
+  "importance": 0.5,
+  "age_days": 15
+ },
+ {
+  "id": 39,
+  "fact": "Asha feels anxious before giving presentations",
+  "type": "emotional",
+  "question": "How do I feel about public speaking?",
+  "importance": 0.68,
+  "age_days": 124
+ },
+ {
+  "id": 40,
+  "fact": "Asha felt proud after mentoring two interns",
+  "type": "emotional",
+  "question": "What made me feel good about myself at work?",
+  "importance": 0.54,
+  "age_days": 143
+ },
+ {
+  "id": 41,
+  "fact": "Asha was upset when her cat Miso was ill",
+  "type": "emotional",
+  "question": "When was I worried about my pet?",
+  "importance": 0.54,
+  "age_days": 130
+ },
+ {
+  "id": 42,
+  "fact": "Asha's cat Miso is a four-year-old ginger tabby",
+  "type": "semantic",
+  "question": "Describe my pet",
+  "importance": 0.55,
+  "age_days": 33
+ },
+ {
+  "id": 43,
+  "fact": "Asha feeds Miso twice a day",
+  "type": "procedural",
+  "question": null,
+  "importance": 0.66,
+  "age_days": 98
+ },
+ {
+  "id": 44,
+  "fact": "Asha feels calm when she paints",
+  "type": "emotional",
+  "question": "What helps me relax?",
+  "importance": 0.51,
+  "age_days": 107
+ },
+ {
+  "id": 45,
+  "fact": "Asha paints with watercolours on Sundays",
+  "type": "procedural",
+  "question": "What art do I do at the weekend?",
+  "importance": 0.95,
+  "age_days": 0
+ },
+ {
+  "id": 46,
+  "fact": "Asha bought a set of Winsor & Newton brushes",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.58,
+  "age_days": 151
+ },
+ {
+  "id": 47,
+  "fact": "Asha lives in a two-bedroom flat in Koramangala",
+  "type": "semantic",
+  "question": "Which neighbourhood is my home in?",
+  "importance": 0.6,
+  "age_days": 5
+ },
+ {
+  "id": 48,
+  "fact": "Asha pays rent on the 5th of every month",
+  "type": "procedural",
+  "question": "When is the landlord's payment due?",
+  "importance": 0.56,
+  "age_days": 100
+ },
+ {
+  "id": 49,
+  "fact": "Asha is saving for a down payment on a house",
+  "type": "semantic",
+  "question": "What am I putting money aside for?",
+  "importance": 0.95,
+  "age_days": 154
+ },
+ {
+  "id": 50,
+  "fact": "Asha cancelled her gym membership in January",
+  "type": "episodic",
+  "question": "Do I still pay for the gym?",
+  "importance": 0.77,
+  "age_days": 25
+ },
+ {
+  "id": 51,
+  "fact": "Asha drives a blue Hyundai i20",
+  "type": "semantic",
+  "question": "What car do I own?",
+  "importance": 0.47,
+  "age_days": 37
+ },
+ {
+  "id": 52,
+  "fact": "Asha's car is due for a service in July",
+  "type": "semantic",
+  "question": "When does my vehicle need maintenance?",
+  "importance": 0.56,
+  "age_days": 66
+ },
+ {
+  "id": 53,
+  "fact": "Asha commutes by metro on weekdays",
+  "type": "procedural",
+  "question": "How do I get to the office?",
+  "importance": 0.45,
+  "age_days": 156
+ },
+ {
+  "id": 54,
+  "fact": "Asha is reading The Overstory by Richard Powers",
+  "type": "episodic",
+  "question": "Which novel am I in the middle of?",
+  "importance": 0.61,
+  "age_days": 75
+ },
+ {
+  "id": 55,
+  "fact": "Asha loved Project Hail Mary",
+  "type": "semantic",
+  "question": "Recommend me sci-fi based on what I enjoyed",
+  "importance": 0.64,
+  "age_days": 19
+ },
+ {
+  "id": 56,
+  "fact": "Asha dislikes horror films",
+  "type": "semantic",
+  "question": "Should we watch a scary movie?",
+  "importance": 0.5,
+  "age_days": 149
+ },
+ {
+  "id": 57,
+  "fact": "Asha plays the ukulele badly but happily",
+  "type": "procedural",
+  "question": "Do I play an instrument?",
+  "importance": 0.77,
+  "age_days": 3
+ },
+ {
+  "id": 58,
+  "fact": "Asha went to a Prateek Kuhad concert in December",
+  "type": "episodic",
+  "question": "Which live music did I go to?",
+  "importance": 0.75,
+  "age_days": 95
+ },
+ {
+  "id": 59,
+  "fact": "Asha volunteers at an animal shelter once a month",
+  "type": "procedural",
+  "question": "What charity work do I do?",
+  "importance": 0.76,
+  "age_days": 32
+ },
+ {
+  "id": 60,
+  "fact": "Asha speaks Hindi, Kannada and English",
+  "type": "semantic",
+  "question": "Which languages can I speak with people?",
+  "importance": 0.93,
+  "age_days": 123
+ },
+ {
+  "id": 61,
+  "fact": "Asha is studying Portuguese on an app",
+  "type": "procedural",
+  "question": "How am I preparing for conversations in Lisbon?",
+  "importance": 0.87,
+  "age_days": 34
+ },
+ {
+  "id": 62,
+  "fact": "Asha studied computer science at NIT Surathkal",
+  "type": "semantic",
+  "question": "Where did I go to college?",
+  "importance": 0.88,
+  "age_days": 46
+ },
+ {
+  "id": 63,
+  "fact": "Asha's college roommate Divya lives in Berlin",
+  "type": "semantic",
+  "question": "Who could I visit in Germany?",
+  "importance": 0.76,
+  "age_days": 79
+ },
+ {
+  "id": 64,
+  "fact": "Asha met Divya in Berlin in 2022",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.9,
+  "age_days": 156
+ },
+ {
+  "id": 65,
+  "fact": "Asha prefers short, direct answers with examples",
+  "type": "procedural",
+  "question": "How should you reply to me?",
+  "importance": 0.57,
+  "age_days": 48
+ },
+ {
+  "id": 66,
+  "fact": "Asha uses a standing desk at home",
+  "type": "semantic",
+  "question": null,
+  "importance": 0.53,
+  "age_days": 161
+ },
+ {
+  "id": 67,
+  "fact": "Asha's laptop is a 14-inch MacBook Pro",
+  "type": "semantic",
+  "question": "Which computer do I use?",
+  "importance": 0.92,
+  "age_days": 50
+ },
+ {
+  "id": 68,
+  "fact": "Asha backs up her photos to an external drive every month",
+  "type": "procedural",
+  "question": "How do I keep my pictures safe?",
+  "importance": 0.79,
+  "age_days": 99
+ },
+ {
+  "id": 69,
+  "fact": "Asha uses Notion for personal notes",
+  "type": "procedural",
+  "question": "Where do I write things down?",
+  "importance": 0.89,
+  "age_days": 154
+ },
+ {
+  "id": 70,
+  "fact": "Asha gave a talk on data contracts at a meetup in April",
+  "type": "episodic",
+  "question": "What topic did I speak about publicly?",
+  "importance": 0.49,
+  "age_days": 12
+ },
+ {
+  "id": 71,
+  "fact": "Asha is building a side project that tracks house plants",
+  "type": "semantic",
+  "question": "What app am I making in my own time?",
+  "importance": 0.5,
+  "age_days": 9
+ },
+ {
+  "id": 72,
+  "fact": "Asha's plant app uses Flutter and Firebase",
+  "type": "semantic",
+  "question": "What is the tech stack of my hobby app?",
+  "importance": 0.71,
+  "age_days": 65
+ },
+ {
+  "id": 73,
+  "fact": "Asha has twelve house plants",
+  "type": "semantic",
+  "question": null,
+  "importance": 0.57,
+  "age_days": 180
+ },
+ {
+  "id": 74,
+  "fact": "Asha overwatered her monstera and it nearly died",
+  "type": "episodic",
+  "question": "Which plant did I almost kill?",
+  "importance": 0.65,
+  "age_days": 107
+ },
+ {
+  "id": 75,
+  "fact": "Asha wants to launch the plant app before the monsoon",
+  "type": "semantic",
+  "question": "What is the deadline for my side project?",
+  "importance": 0.86,
+  "age_days": 152
+ },
+ {
+  "id": 76,
+  "fact": "Asha felt frustrated by the App Store review delays",
+  "type": "emotional",
+  "question": "What annoyed me about publishing?",
+  "importance": 0.7,
+  "age_days": 133
+ },
+ {
+  "id": 77,
+  "fact": "Asha's dentist appointment is on 22 March",
+  "type": "semantic",
+  "question": "When am I getting my teeth checked?",
+  "importance": 0.54,
+  "age_days": 17
+ },
+ {
+  "id": 78,
+  "fact": "Asha wears contact lenses for sports",
+  "type": "procedural",
+  "question": null,
+  "importance": 0.51,
+  "age_days": 122
+ },
+ {
+  "id": 79,
+  "fact": "Asha takes vitamin D every morning",
+  "type": "procedural",
+  "question": "Which supplement do I use?",
+  "importance": 0.73,
+  "age_days": 157
+ },
+ {
+  "id": 80,
+  "fact": "Asha's emergency contact is her sister Meera",
+  "type": "semantic",
+  "question": "Who should be called if something happens to me?",
+  "importance": 0.76,
+  "age_days": 71
+ },
+ {
+  "id": 81,
+  "fact": "Asha has health insurance through her employer",
+  "type": "semantic",
+  "question": null,
+  "importance": 0.56,
+  "age_days": 52
+ },
+ {
+  "id": 82,
+  "fact": "Asha hosts a board game night on the last Friday of the month",
+  "type": "procedural",
+  "question": "When do friends come over to play?",
+  "importance": 0.82,
+  "age_days": 17
+ },
+ {
+  "id": 83,
+  "fact": "Asha's favourite board game is Wingspan",
+  "type": "semantic",
+  "question": "Which tabletop game do I like most?",
+  "importance": 0.58,
+  "age_days": 114
+ },
+ {
+  "id": 84,
+  "fact": "Asha lost to Leena at chess last week",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.57,
+  "age_days": 11
+ },
+ {
+  "id": 85,
+  "fact": "Asha switched from Android to iPhone in 2024",
+  "type": "episodic",
+  "question": "What phone did I use to have?",
+  "importance": 0.54,
+  "age_days": 94
+ },
+ {
+  "id": 86,
+  "fact": "Asha turned down an offer from a fintech startup",
+  "type": "episodic",
+  "question": "Did I reject any job?",
+  "importance": 0.72,
+  "age_days": 33
+ },
+ {
+  "id": 87,
+  "fact": "Asha felt relieved after paying off her student loan",
+  "type": "emotional",
+  "question": "How did clearing my debt feel?",
+  "importance": 0.5,
+  "age_days": 35
+ },
+ {
+  "id": 88,
+  "fact": "Asha donates to a school library in Mysuru",
+  "type": "procedural",
+  "question": null,
+  "importance": 0.9,
+  "age_days": 84
+ },
+ {
+  "id": 89,
+  "fact": "Asha is planning a surprise party for Meera",
+  "type": "semantic",
+  "question": "What secret am I keeping from my sister?",
+  "importance": 0.78,
+  "age_days": 176
+ },
+ {
+  "id": 90,
+  "fact": "Asha ordered a lehenga for the wedding from Jaipur",
+  "type": "episodic",
+  "question": "What will I wear to the ceremony?",
+  "importance": 0.71,
+  "age_days": 35
+ },
+ {
+  "id": 91,
+  "fact": "Asha still needs to book a hotel in Porto",
+  "type": "semantic",
+  "question": "What is left to arrange for the holiday?",
+  "importance": 0.74,
+  "age_days": 4
+ },
+ {
+  "id": 92,
+  "fact": "Asha's travel budget is 1.5 lakh rupees",
+  "type": "semantic",
+  "question": "How much can I spend on the trip?",
+  "importance": 0.69,
+  "age_days": 91
+ },
+ {
+  "id": 93,
+  "fact": "Asha had food poisoning in Goa",
+  "type": "episodic",
+  "question": null,
+  "importance": 0.8,
+  "age_days": 8
+ },
+ {
+  "id": 94,
+  "fact": "Asha uses a paper planner for weekly goals",
+  "type": "procedural",
+  "question": null,
+  "importance": 0.46,
+  "age_days": 162
+ },
+ {
+  "id": 95,
+  "fact": "Asha mutes Slack after 7 pm",
+  "type": "procedural",
+  "question": "When am I offline from work chat?",
+  "importance": 0.49,
+  "age_days": 17
+ },
+ {
+  "id": 96,
+  "fact": "Asha's team has on-call duty every fifth week",
+  "type": "procedural",
+  "question": "How often do I carry the pager?",
+  "importance": 0.82,
+  "age_days": 81
+ },
+ {
+  "id": 97,
+  "fact": "Asha was paged at 3 am because of a full disk",
+  "type": "episodic",
+  "question": "Why did I get woken up by an alert?",
+  "importance": 0.52,
+  "age_days": 18
+ },
+ {
+  "id": 98,
+  "fact": "Asha feels lonely when working from home for too long",
+  "type": "emotional",
+  "question": "How does remote work affect me?",
+  "importance": 0.49,
+  "age_days": 139
+ },
+ {
+  "id": 99,
+  "fact": "Asha goes to the office on Tuesdays and Thursdays",
+  "type": "procedural",
+  "question": "Which days am I at my desk in person?",
+  "importance": 0.63,
+  "age_days": 11
+ }
+]

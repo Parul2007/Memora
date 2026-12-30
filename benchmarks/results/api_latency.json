@@ -1,0 +1,53 @@
+{
+  "setup": {
+    "memories": 1000,
+    "database_round_trip_ms": 20.0,
+    "ai_seconds": {
+      "embedding": 0.3,
+      "query_analysis": 1.0,
+      "entity_extraction": 3.0,
+      "first_token": 0.8
+    }
+  },
+  "results": {
+    "dashboard": {
+      "before": {
+        "median_ms": 316,
+        "p95_ms": 318,
+        "runs": 30
+      },
+      "after": {
+        "median_ms": 196,
+        "p95_ms": 221,
+        "runs": 30
+      },
+      "median_reduction_percent": 38.0
+    },
+    "memory_list": {
+      "before": {
+        "median_ms": 293,
+        "p95_ms": 294,
+        "runs": 30
+      },
+      "after": {
+        "median_ms": 82,
+        "p95_ms": 230,
+        "runs": 30
+      },
+      "median_reduction_percent": 72.0
+    },
+    "chat_first_word": {
+      "before": {
+        "median_ms": 4225,
+        "p95_ms": 4264,
+        "runs": 15
+      },
+      "after": {
+        "median_ms": 1952,
+        "p95_ms": 1994,
+        "runs": 15
+      },
+      "median_reduction_percent": 53.8
+    }
+  }
+}
