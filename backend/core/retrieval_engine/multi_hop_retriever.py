@@ -11,7 +11,10 @@ import logging
 from collections.abc import Iterable
 from uuid import UUID
 
+from sqlalchemy import text
+
 from backend.config import settings
+from backend.db.postgres import AsyncSessionLocal
 from backend.db.qdrant_client import (
     qdrant, Filter, FieldCondition, MatchValue
 )
@@ -237,7 +240,7 @@ class MultiHopRetriever:
             return memories
 
         except Exception:
-            logger.debug(
+            logger.warning(
                 "cold_search_failed",
                 exc_info=True,
             )
@@ -258,38 +261,40 @@ class MultiHopRetriever:
 
             memory_ids = (
                 await relational_inference.find_entity_memories(
-                    entities=entities,
+                    entity_texts=entities,
                     user_id=user_id,
                 )
             )
 
-            found = []
+            if not memory_ids:
+                return []
 
-            for memory_id in memory_ids:
-                for store in (
-                    self._stores.values()
-                ):
-                    try:
-                        memory = (
-                            await store.get(
-                                memory_id=memory_id,
-                                user_id=user_id,
-                            )
-                        )
-
-                        if memory:
-                            found.append(
-                                memory
-                            )
-                            break
-
-                    except Exception:
-                        continue
+            # One query for all of them: every round trip to the database
+            # delays the reply
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(
+                    text(
+                        """
+                        SELECT * FROM memories
+                        WHERE user_id = :user_id
+                        AND id = ANY(:ids)
+                        AND (expires_at IS NULL OR expires_at > NOW())
+                        ORDER BY importance_score DESC
+                        LIMIT :limit
+                        """
+                    ),
+                    {
+                        "user_id": user_id,
+                        "ids": memory_ids,
+                        "limit": settings.max_retrieval_candidates,
+                    },
+                )
+                found = [SemanticStore._hydrate(row) for row in result]
 
             return found
 
         except Exception:
-            logger.debug(
+            logger.warning(
                 "graph_lookup_failed",
                 exc_info=True,
             )

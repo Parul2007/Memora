@@ -41,13 +41,14 @@ class Settings(BaseSettings):
     )
 
     gemini_model_name: str = Field(
-        default="gemini-3.8-flash",
+        default="gemini-3.5-flash-lite",
         alias="GEMINI_MODEL_NAME",
     )
 
-    gemini_fast_model_name: str = Field(
-        default="gemini-3.5-flash-lite",
-        alias="GEMINI_FAST_MODEL_NAME",
+    # Used when the main model is overloaded or at its limit
+    gemini_fallback_model_name: str = Field(
+        default="gemini-3.8-flash",
+        alias="GEMINI_FALLBACK_MODEL_NAME",
     )
 
     gemini_embedding_model_name: str = Field(

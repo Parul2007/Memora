@@ -16,7 +16,7 @@ def test_gemini_is_used_when_the_key_is_set(gemini):
     options = llm.chat_options(20)
     assert options["model"] == "gemini-3.5-flash-lite"
     assert options["max_tokens"] > 1000  # room for hidden reasoning
-    assert llm.chat_options(20, fast=False)["model"] == "gemini-3.8-flash"
+    assert llm.chat_options(20, reply=True, fallback=True)["model"] == "gemini-3.8-flash"
 
 
 def test_hugging_face_stays_the_default():

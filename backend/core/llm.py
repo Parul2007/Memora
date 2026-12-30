@@ -38,16 +38,23 @@ def create_chat_client(timeout: float = 90.0) -> AsyncInferenceClient:
     )
 
 
-def chat_options(max_tokens: int, *, fast: bool = True) -> dict[str, Any]:
-    """Model and limits for chat_completion()."""
+def chat_options(
+    max_tokens: int, *, reply: bool = False, fallback: bool = False
+) -> dict[str, Any]:
+    """
+    Model and limits for chat_completion().
+
+    reply: the answer the user reads, rather than a background step.
+    fallback: the first choice of model has just failed.
+    """
     if settings.gemini_api_key:
         return {
-            "model": settings.gemini_fast_model_name if fast else settings.gemini_model_name,
+            "model": settings.gemini_fallback_model_name if fallback else settings.gemini_model_name,
             "max_tokens": max_tokens + GEMINI_REASONING_TOKENS,
             "extra_body": {"reasoning_effort": "low"},
         }
     return {
-        "model": settings.llm_fast_model_name if fast else settings.llm_model_name,
+        "model": settings.llm_model_name if reply and not fallback else settings.llm_fast_model_name,
         "max_tokens": max_tokens,
     }
 

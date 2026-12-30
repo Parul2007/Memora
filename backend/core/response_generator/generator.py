@@ -12,7 +12,6 @@ import time
 from collections.abc import AsyncGenerator
 from typing import Union
 
-from backend.config import settings
 from backend.core.working_memory.attention_window import (
     AttentionWindow,
 )
@@ -84,7 +83,7 @@ class ResponseGenerator:
     ) -> str:
         started = time.perf_counter()
 
-        use_fast_model = False
+        use_fallback = False
         for attempt in range(3):
             try:
                 res = await self.client.chat_completion(
@@ -93,7 +92,7 @@ class ResponseGenerator:
                         {"role": "user", "content": f"{attention_window.formatted_context}\n\nReasoning:\n{reasoning_trace}\n\nUser: {query}"}
                     ],
                     temperature=GENERATION_PARAMS["temperature"],
-                    **chat_options(GENERATION_PARAMS["max_new_tokens"], fast=use_fast_model),
+                    **chat_options(GENERATION_PARAMS["max_new_tokens"], reply=True, fallback=use_fallback),
                 )
                 text = res.choices[0].message.content
                 duration = time.perf_counter() - started
@@ -110,8 +109,8 @@ class ResponseGenerator:
                 logger.exception("generation_failed attempt=%s", attempt + 1)
                 status = getattr(exc, "status", None)
                 if attempt < 2 and (status is None or status == 429 or status >= 500):
-                    # The fast model has its own, higher limit
-                    use_fast_model = True
+                    # Another model has its own limit and capacity
+                    use_fallback = True
                     await asyncio.sleep(1)
                     continue
                 raise ResponseGeneratorError(describe_error(exc)) from exc
@@ -129,7 +128,7 @@ class ResponseGenerator:
         started = time.perf_counter()
         produced = 0
 
-        use_fast_model = False
+        use_fallback = False
         for attempt in range(3):
             try:
                 stream = await self.client.chat_completion(
@@ -138,7 +137,7 @@ class ResponseGenerator:
                         {"role": "user", "content": f"{attention_window.formatted_context}\n\nReasoning:\n{reasoning_trace}\n\nUser: {query}"}
                     ],
                     temperature=GENERATION_PARAMS["temperature"],
-                    **chat_options(GENERATION_PARAMS["max_new_tokens"], fast=use_fast_model),
+                    **chat_options(GENERATION_PARAMS["max_new_tokens"], reply=True, fallback=use_fallback),
                     stream=True,
                 )
                 async for chunk in stream:
@@ -160,8 +159,8 @@ class ResponseGenerator:
                 logger.exception("generation_failed attempt=%s", attempt + 1)
                 status = getattr(exc, "status", None)
                 if not produced and attempt < 2 and (status is None or status == 429 or status >= 500):
-                    # The fast model has its own, higher limit
-                    use_fast_model = True
+                    # Another model has its own limit and capacity
+                    use_fallback = True
                     await asyncio.sleep(1)
                     continue
                 raise ResponseGeneratorError(describe_error(exc)) from exc

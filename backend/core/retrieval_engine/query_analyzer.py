@@ -109,7 +109,7 @@ class QueryAnalyzer:
             f"Entities found: {entities}\n"
             "Respond with JSON:\n"
             "{"
-            '"search_memory_types": list,'
+            '"search_memory_types": list of "semantic"|"episodic"|"procedural"|"emotional",'
             '"key_entities": list[str],'
             '"sub_queries": list[str],'
             '"requires_multi_hop": bool,'
@@ -156,14 +156,10 @@ class QueryAnalyzer:
         parsed[
             "search_memory_types"
         ] = [
-            MemoryType(
-                value
-            )
-            for value in parsed.get(
-                "search_memory_types",
-                [],
-            )
-        ]
+            MemoryType(value)
+            for value in parsed.get("search_memory_types") or []
+            if value in {t.value for t in MemoryType}
+        ] or list(MemoryType)
 
         return QueryAnalysis.model_validate(
             parsed

@@ -117,9 +117,8 @@ class SessionStore:
             payload = message.model_dump_json()
             await self.redis.lset(key, -1, payload)
         except Exception as exc:
-            raise SessionStoreError(
-                f"Failed to update last message: {exc}"
-            ) from exc
+            # Only a cache: the caller also writes to PostgreSQL
+            logger.warning("session_store.update_last_message failed: %s", exc)
 
 
 
@@ -165,12 +164,36 @@ class SessionStore:
             ]
 
         except Exception as exc:
-            # Redis unavailable — return empty list so the caller falls back to PostgreSQL.
             logger.warning(
                 "session_store.get_messages: Redis unavailable (session=%s): %s",
                 session_id,
                 exc,
             )
+            return await self._load_from_postgres(session_id)
+
+    async def _load_from_postgres(self, session_id: UUID) -> list[Message]:
+        """Latest messages of a session, oldest first."""
+        from sqlalchemy import text
+
+        from backend.db.postgres import AsyncSessionLocal
+
+        try:
+            async with AsyncSessionLocal() as db:
+                result = await db.execute(
+                    text(
+                        """
+                        SELECT id, session_id, role, content, created_at, metadata
+                        FROM messages
+                        WHERE session_id = :session_id AND content <> ''
+                        ORDER BY created_at DESC
+                        LIMIT :limit
+                        """
+                    ),
+                    {"session_id": session_id, "limit": settings.max_session_messages},
+                )
+                return [Message.model_validate(dict(row._mapping)) for row in result][::-1]
+        except Exception:
+            logger.exception("load_messages_failed: session=%s", session_id)
             return []
 
 

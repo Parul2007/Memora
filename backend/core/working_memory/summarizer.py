@@ -9,6 +9,7 @@ import time
 import httpx
 
 from backend.config import settings
+from backend.core.llm import complete_text
 from backend.models.message import (
     Message,
     MessageRole,
@@ -110,6 +111,18 @@ async def summarise_session(
     text = _format_messages(messages)
     input_chars = len(text)
     started = time.perf_counter()
+
+    if settings.gemini_api_key:
+        try:
+            return await complete_text(
+                f"Summarize this conversation in at most {max_summary_length} words. "
+                f"Keep names, facts and decisions.\n\n{text}",
+                max_tokens=max_summary_length * 2,
+                timeout=20.0,
+            )
+        except Exception as exc:
+            logger.warning("Summary failed, using fallback: %s", exc)
+            return _fallback_summary(messages)
 
     try:
         headers = {"Authorization": f"Bearer {settings.hf_api_token}"}

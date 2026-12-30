@@ -426,6 +426,27 @@ class GraphClient:
         except Exception as exc:
             raise GraphClientError(f"Context lookup failed: {exc}") from exc
 
+    async def delete_memory_node(
+        self,
+        memory_id: UUID,
+        user_id: UUID,
+    ) -> None:
+        """Remove a memory and any entities that nothing else mentions."""
+        await self.run_query(
+            """
+            MATCH (m:Memory {id: $mid})
+            OPTIONAL MATCH (e:Entity {user_id: $uid})-[:MENTIONED_IN]->(m)
+            WITH m, collect(e) AS entities
+            DETACH DELETE m
+            WITH entities
+            UNWIND entities AS e
+            WITH e
+            WHERE NOT (e)-[:MENTIONED_IN]->(:Memory)
+            DETACH DELETE e
+            """,
+            {"mid": str(memory_id), "uid": str(user_id)},
+        )
+
     async def close(
         self,
     ) -> None:
