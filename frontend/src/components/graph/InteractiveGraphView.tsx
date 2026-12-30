@@ -121,7 +121,9 @@ export default function InteractiveGraphView({
     [data]
   );
 
-  // Track window/container resizing
+  // Track window/container resizing. The container only exists once the graph
+  // has loaded, so attach the observer again when that happens.
+  const hasGraph = !isLoading && !error && safeNodes.length > 0;
   useEffect(() => {
     if (!containerRef.current) return;
     const resizeObserver = new ResizeObserver((entries) => {
@@ -134,7 +136,7 @@ export default function InteractiveGraphView({
     });
     resizeObserver.observe(containerRef.current);
     return () => resizeObserver.disconnect();
-  }, []);
+  }, [hasGraph]);
 
   // Resizing the canvas leaves the view where it was, so nodes can end up
   // outside it. Fit again once the new size has been drawn.
