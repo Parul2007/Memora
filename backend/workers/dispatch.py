@@ -47,13 +47,6 @@ async def _send_to_worker(task: Any, *args: Any) -> bool:
         return False
 
 
-async def enqueue_index_memory(payload: dict) -> None:
-    from backend.workers.indexing_worker import _async_index_memory, index_memory
-
-    if not await _send_to_worker(index_memory, payload):
-        run_in_background(_async_index_memory(payload), name="index_memory")
-
-
 async def enqueue_consolidation(session_id: UUID, user_id: UUID) -> None:
     from backend.core.long_term_memory.consolidation.pipeline import ConsolidationPipeline
     from backend.workers.consolidation_worker import consolidate_session

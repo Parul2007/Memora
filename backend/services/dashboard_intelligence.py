@@ -17,6 +17,7 @@ Responsibilities:
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -50,16 +51,25 @@ class DashboardIntelligenceService:
     """Builds the full dashboard intelligence payload for a user."""
 
     async def get(self, user_id: UUID) -> dict:
-        async with AsyncSessionLocal() as session:
-            return {
-                "fading_memories":  await self._fading_memories(session, user_id),
-                "active_context":   await self._active_context(session, user_id),
-                "continue_working": await self._continue_working(session, user_id),
-                "memory_inbox":     await self._memory_inbox(session, user_id),
-                "evolution":        await self._evolution(session, user_id),
-                "distribution":     await self._distribution(session, user_id),
-                "domains":          await self._domains(session, user_id),
-            }
+        sections = {
+            "fading_memories":  self._fading_memories,
+            "active_context":   self._active_context,
+            "continue_working": self._continue_working,
+            "memory_inbox":     self._memory_inbox,
+            "evolution":        self._evolution,
+            "distribution":     self._distribution,
+            "domains":          self._domains,
+        }
+        # The database is far from the API, so waiting for one section at a
+        # time adds up. The limit leaves connections for other requests.
+        limit = asyncio.Semaphore(4)
+
+        async def load(section):
+            async with limit, AsyncSessionLocal() as session:
+                return await section(session, user_id)
+
+        results = await asyncio.gather(*(load(s) for s in sections.values()))
+        return dict(zip(sections, results))
 
     # ─── FADING MEMORIES ────────────────────────────────────────────────────────
     # Surfaces the memories most at risk of being forgotten.

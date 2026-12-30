@@ -20,12 +20,13 @@ async def update_memory_graph(memory: Memory) -> None:
         # But `memory.entities` should already contain the LLM's raw strings.
         # We will parse them into the format EntityLinker expects.
         
+        types = (memory.metadata or {}).get("entity_types") or {}
         extracted_entities = []
         for e in memory.entities:
             # Simple heuristic mapping if it's just strings
             extracted_entities.append({
                 "text": e,
-                "label": "Concept",  # Default if not provided
+                "label": types.get(e, "concept"),
                 "score": 1.0         # Assumed high confidence if passed
             })
             

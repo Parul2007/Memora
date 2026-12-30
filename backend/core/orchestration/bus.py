@@ -421,6 +421,8 @@ class CognitiveOrchestrationBus:
                 # Real-Time Perception & Retrieval
                 try:
                     self.state_machine.transition(turn, ConversationState.RECEIVED)
+                    # Runs alongside perception: both wait on the model
+                    analysis_task = asyncio.create_task(self.query_analyzer.analyze(turn.query, None))
                     perception = await parse(turn.query, session_id=session_id, user_id=turn.user_id)
                     turn.perception_result = perception
                     self.state_machine.transition(turn, ConversationState.PERCEIVED)
@@ -439,7 +441,7 @@ class CognitiveOrchestrationBus:
                 retrieved_memories = []
                 if perception:
                     try:
-                        analysis = await self.query_analyzer.analyze(turn.query, turn.perception_result)
+                        analysis = await analysis_task
                         from backend.models.memory import MemorySearchQuery
                         search_query = MemorySearchQuery(
                             user_id=turn.user_id,
@@ -641,14 +643,6 @@ class CognitiveOrchestrationBus:
                     query=turn.query,
                     context_memories=[r.memory for r in (turn.retrieved_memories or [])],
                 )
-                if fast_response.strip():
-                    from backend.workers.dispatch import enqueue_index_memory
-                    await enqueue_index_memory({
-                        "user_id": str(turn.user_id),
-                        "content": fast_response,
-                        "source_session_id": str(turn.session_id),
-                    })
-                
                 # Live memory extraction via LLM
                 import asyncio
                 from datetime import datetime, timezone
@@ -765,7 +759,12 @@ class CognitiveOrchestrationBus:
                                     metadata={
                                         "extracted_live": True,
                                         "session_id": str(turn.session_id),
-                                        "importance_score": importance
+                                        "importance_score": importance,
+                                        "entity_types": {
+                                            e["text"]: e["label"]
+                                            for e in (turn.perception_result.entities if turn.perception_result else [])
+                                            if e.get("text") and e.get("label")
+                                        },
                                     }
                                 )
                                 

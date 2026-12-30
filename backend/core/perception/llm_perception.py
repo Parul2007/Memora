@@ -23,7 +23,7 @@ PROMPT = """Read the text and answer with JSON only, in this shape:
 
 entities: up to 10 specific names worth remembering, copied exactly from the text.
 Skip pronouns, greetings and ordinary words.
-label: one of person, place, organization, date, event, product, concept.
+label: one of person, place, organization, date, event, product, technology, concept.
 memory_type: one of
 - semantic (a lasting fact, belief or preference)
 - episodic (something that happened)
