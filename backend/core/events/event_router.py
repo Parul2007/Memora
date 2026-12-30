@@ -79,6 +79,10 @@ async def start_event_router():
                 # Each handler is individually wrapped with DLQ protection.
                 # If one handler fails, others still process the event.
                 
+                # The API already synced events it sent itself
+                if event.payload.get("synced"):
+                    continue
+
                 # Step 1: Graph sync MUST complete first (intelligence depends on graph state)
                 await _handle_with_dlq(handle_graph_sync, event, "graph_sync")
                 

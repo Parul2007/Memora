@@ -20,15 +20,14 @@ from backend.config import settings
 from backend.core.long_term_memory.graph.entities import delete_memory_graph, update_memory_graph
 from backend.core.long_term_memory.indexing.qdrant import upsert_memory
 from backend.core.perception.embedder import embed_batch
-from backend.core.perception.entity_extractor import extract_entities
 from backend.db.neo4j_client import get_neo4j_driver
 from backend.db.postgres import AsyncSessionLocal
 from backend.models.memory import Memory
+from backend.services.memory_entities import MODEL_CALL_PAUSE, find_entities
 
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 50
-MODEL_CALL_PAUSE = 4.0  # seconds, to stay under the free per-minute limit
 STATE_KEY = "memory_index"
 
 # Raise this to rebuild after changing how memories are indexed
@@ -72,27 +71,10 @@ async def _refresh_entities(memory: Memory) -> None:
     if not settings.gemini_api_key or "entity_types" in memory.metadata:
         return
     try:
-        found = await extract_entities(memory.content)
+        await find_entities(memory)
     except Exception:
         logger.warning("Entities unchanged for memory %s", memory.id, exc_info=True)
         return
-
-    memory.entities = [e["text"] for e in found]
-    memory.metadata = {**memory.metadata, "entity_types": {e["text"]: e["label"] for e in found}}
-    async with AsyncSessionLocal() as db:
-        await db.execute(
-            text("""
-                UPDATE memories
-                SET entities = CAST(:entities AS jsonb), metadata = CAST(:metadata AS jsonb)
-                WHERE id = :id
-            """),
-            {
-                "entities": json.dumps(memory.entities),
-                "metadata": json.dumps(memory.metadata),
-                "id": memory.id,
-            },
-        )
-        await db.commit()
     await asyncio.sleep(MODEL_CALL_PAUSE)
 
 

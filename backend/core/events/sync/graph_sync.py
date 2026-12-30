@@ -7,6 +7,8 @@ from backend.models.memory import Memory, MemoryType
 from backend.core.long_term_memory.graph.entities import delete_memory_graph, update_memory_graph
 from backend.core.long_term_memory.indexing.qdrant import delete_memory, upsert_memory
 
+from backend.workers.dispatch import run_in_background
+
 logger = logging.getLogger(__name__)
 
 # Retry configuration
@@ -62,6 +64,10 @@ async def handle_graph_sync(event: DomainEvent):
             if event.type == EventType.MemoryUpdated:
                 await delete_memory_graph(memory.id, memory.user_id)
             await update_memory_graph(memory)
+            if event.type == EventType.MemoryCreated and not memory.entities:
+                from backend.services.memory_entities import fill_missing_entities
+
+                run_in_background(fill_missing_entities(), name=f"entities_{memory.id}")
         
         # Publish downstream event
         try:
