@@ -369,6 +369,17 @@ class CognitiveOrchestrationBus:
 
                 yield {"event": "status", "data": {"state": "memory_started"}}
 
+                # Neither of these needs the database, so they run while the
+                # user, session and message rows are being saved.
+                analysis_task = safe_create_task(
+                    self.query_analyzer.analyze(turn.query, None),
+                    name=f"query_analysis_{session_id}",
+                )
+                embedding_task = safe_create_task(
+                    embed_text(turn.query),
+                    name=f"query_embedding_{session_id}",
+                )
+
                 from backend.db.postgres import get_async_session
                 from sqlalchemy import text
 
@@ -406,18 +417,24 @@ class CognitiveOrchestrationBus:
                     role=MessageRole.USER,
                     content=turn.query,
                 )
-                await session_store.add_message(session_id=session_id, message=user_msg)
 
-                try:
-                    from backend.db.postgres import AsyncSessionLocal
-                    async with AsyncSessionLocal() as db:
-                        await db.execute(text(
-                            "INSERT INTO messages (id, session_id, role, content) VALUES (:id, :session_id, :role, :content)"
-                        ), {"id": user_msg.id, "session_id": session_id, "role": user_msg.role.value, "content": user_msg.content})
-                        await db.commit()
-                except Exception:
-                    logger.exception("user_message_insert_failed")
-                    # Non-fatal — message is in session_store, continue with response
+                async def save_user_message() -> None:
+                    try:
+                        async with AsyncSessionLocal() as db:
+                            await db.execute(text(
+                                "INSERT INTO messages (id, session_id, role, content) VALUES (:id, :session_id, :role, :content)"
+                            ), {"id": user_msg.id, "session_id": session_id, "role": user_msg.role.value, "content": user_msg.content})
+                            await db.commit()
+                    except Exception:
+                        logger.exception("user_message_insert_failed")
+                        # Non-fatal: the message is in session_store, continue with the reply
+                    await session_store.add_message(session_id=session_id, message=user_msg)
+
+                # Finished before the conversation history is read below.
+                save_message_task = safe_create_task(
+                    save_user_message(),
+                    name=f"save_user_message_{session_id}",
+                )
 
                 # Retrieval only needs the embedding and the query analysis. Finding
                 # entities takes longer, so it runs alongside the reply and is
@@ -427,15 +444,11 @@ class CognitiveOrchestrationBus:
                     parse(turn.query, session_id=session_id, user_id=turn.user_id),
                     name=f"perception_{session_id}",
                 )
-                analysis_task = safe_create_task(
-                    self.query_analyzer.analyze(turn.query, None),
-                    name=f"query_analysis_{session_id}",
-                )
 
                 retrieved_memories = []
                 query_embedding = None
                 try:
-                    query_embedding = await embed_text(turn.query)
+                    query_embedding = await embedding_task
                     self.state_machine.transition(turn, ConversationState.PERCEIVED)
                 except Exception as exc:
                     logger.exception("Query embedding failed in stream", exc_info=exc)
@@ -501,6 +514,7 @@ class CognitiveOrchestrationBus:
                     yield {"event": "metadata", "data": {"memories": metadata_memories}}
 
                 # Fast Path Attention Window (Now WITH actual retrieved memories!)
+                await save_message_task
                 attention_window = await self.attention_manager.build(
                     session_id=session_id,
                     user_id=turn.user_id,
