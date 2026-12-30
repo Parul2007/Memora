@@ -38,7 +38,9 @@ export function invalidateQueries(keys: string[]) {
             if (typeof key !== 'string') return false;
             return keys.some(k => key.startsWith(k) || key.includes(k));
         },
-        undefined,
+        // Keep what is on screen while the fresh data loads. Passing undefined
+        // here empties the cache and sends the page back to its loading state.
+        (current: any) => current,
         { revalidate: true }
     );
 }
