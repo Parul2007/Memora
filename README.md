@@ -6,7 +6,7 @@
 
 **A chat assistant with long-term memory.** Tell it something once and it still knows in the next conversation.
 
-[**Live site**](https://memora-smoky.vercel.app) · [**Watch the video**](docs/memora-video.mp4) · [**Project brief (PDF)**](docs/memora-brief.pdf)
+[**Live site**](https://memora-smoky.vercel.app) · [**Watch the video**](https://memora-smoky.vercel.app/memora-video.mp4) · [**Project brief (PDF)**](docs/memora-brief.pdf)
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -15,7 +15,7 @@
 ![Neo4j](https://img.shields.io/badge/Neo4j-018bff?logo=neo4j&logoColor=white)
 ![Qdrant](https://img.shields.io/badge/Qdrant-DC244C)
 
-<a href="docs/memora-video.mp4"><img src="docs/assets/video-preview.gif" alt="Memora answering a question from saved memories, then the knowledge graph" width="820"></a>
+<a href="https://memora-smoky.vercel.app/memora-video.mp4"><img src="docs/assets/video-preview.gif" alt="Memora answering a question from saved memories, then the knowledge graph" width="820"></a>
 
 </div>
 
