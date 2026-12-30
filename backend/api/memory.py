@@ -222,41 +222,20 @@ async def list_memories(
         get_current_user
     ),
 ):
-    results = []
-
-    for store in (
-        stores.values()
-    ):
-        try:
-            memories = (
-                await store.list_recent(
-                    user_id=current_user,
-                    limit=limit,
-                    offset=offset,
-                )
-            )
-
-            results.extend(
-                memories
-            )
-
-        except Exception:
-            continue
-
-    results.sort(
-        key=lambda m: getattr(
-            m,
-            "created_at",
-            datetime.min.replace(
-                tzinfo=timezone.utc
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            text(
+                """
+                SELECT * FROM memories
+                WHERE user_id = :uid
+                AND (expires_at IS NULL OR expires_at > NOW())
+                ORDER BY created_at DESC
+                LIMIT :limit OFFSET :offset
+                """
             ),
-        ),
-        reverse=True,
-    )
-
-    return results[
-        :limit
-    ]
+            {"uid": current_user, "limit": limit, "offset": offset},
+        )
+        return [_hydrate_memory_row(row) for row in result]
 
 
 @router.get(

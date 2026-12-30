@@ -136,6 +136,14 @@ export default function InteractiveGraphView({
     return () => resizeObserver.disconnect();
   }, []);
 
+  // Resizing the canvas leaves the view where it was, so nodes can end up
+  // outside it. Fit again once the new size has been drawn.
+  useEffect(() => {
+    if (!dimensions.width || safeNodes.length === 0) return;
+    const timer = setTimeout(() => fgRef.current?.zoomToFit(400, 60), 400);
+    return () => clearTimeout(timer);
+  }, [dimensions.width, dimensions.height, safeNodes.length]);
+
   // Configure D3 forces — stronger repulsion + longer link distance so nodes
   // are already well spread when the simulation starts. warmupTicks runs the
   // physics headlessly before the first frame, so the graph never looks
@@ -502,7 +510,7 @@ export default function InteractiveGraphView({
         warmupTicks={200}
         cooldownTicks={80}
         // After the engine settles, fit everything neatly into view
-        onEngineStop={() => fgRef.current?.zoomToFit(400, 40)}
+        onEngineStop={() => fgRef.current?.zoomToFit(400, 60)}
       />
       </div>
     </div>
