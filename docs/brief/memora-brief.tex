@@ -1,0 +1,332 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{style}
+\hypersetup{pdftitle={Memora: project brief},pdfauthor={Parul Tiwari}}
+\begin{document}
+\begin{center}
+  {\Huge\bfseries\scshape Memora}\\[5pt]
+  {\large A chat assistant with long-term memory}\\[6pt]
+  Parul Tiwari\ \ $|$\ \ \weblink{https://memora-smoky.vercel.app}{memora-smoky.vercel.app}\ \ $|$\ \ \weblink{https://github.com/Parul2007/Memora}{github.com/Parul2007/Memora}
+\end{center}
+\vspace{-4pt}
+
+\section{Overview}
+Most chat assistants start every conversation from nothing. Memora saves the facts you mention, finds the ones that matter to your next question, and shows which of them it used. You can read, search and delete everything it knows.
+
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L@{}}
+Frontend & Next.js 16, React 19, TypeScript, Tailwind CSS, on Vercel\\
+Backend & Python 3.11, FastAPI, SQLAlchemy, on Railway\\
+Data & PostgreSQL with pgvector, Qdrant (vectors), Neo4j (graph), Redis (recent messages and events)\\
+AI & Google Gemini for chat, embeddings and finding names in text; Hugging Face models as an alternative\\
+Sign-in & Google, through Supabase\\
+\end{tabularx}
+
+\vspace{4pt}
+\begin{center}
+\begin{tikzpicture}[every node/.style={align=center}]
+\foreach \x/\n/\t in {0/96\%/{of test questions get the\\right memory (was 29\%)},4.35/54\%/{less time to the first\\word of a reply},8.7/92\%/{less memory text sent than\\sending everything},13.05/71\%/{smaller backend\\install}}{
+  \node[font=\LARGE\bfseries] at (\x,0.55) {\n};
+  \node[font=\footnotesize] at (\x,-0.25) {\t};}
+\foreach \x in {2.18,6.52,10.87} \draw[black!25] (\x,-0.6) -- (\x,0.9);
+\end{tikzpicture}
+\end{center}
+Section~\ref{sec:results} explains how each number was measured.
+
+\section{A tour of the app}
+\subsection{Chat}
+This is a new conversation. The answer comes only from memories saved in earlier ones.
+\shot{chat.png}{
+  \node[callout,anchor=east] (a) at (-0.04,0.86) {Every chat is kept. This one was just started.};
+  \draw[pointer] (a.east) -- (0.055,0.655);
+  \node[callout,anchor=east] (b) at (-0.04,0.50) {The reply appears word by word.};
+  \draw[pointer] (b.east) -- (0.25,0.50);
+  \node[callout,anchor=east] (c) at (-0.04,0.22) {How many memories the reply used.};
+  \draw[pointer] (c.east) -- (0.245,0.315);
+  \node[callout,anchor=west] (d) at (1.04,0.85) {Memories found for this question.};
+  \draw[pointer] (d.west) -- (0.935,0.695);
+  \node[callout,anchor=west] (e) at (1.04,0.57) {How close each memory is to the question.};
+  \draw[pointer] (e.west) -- (0.955,0.548);
+  \node[callout,anchor=west] (f) at (1.04,0.25) {The saved fact, in plain words.};
+  \draw[pointer] (f.west) -- (0.93,0.29);
+}
+\pagebreak
+When you tell Memora something new, it replies and then saves the fact:
+\shot{chat-saves-a-fact.png}{
+  \node[callout,anchor=east] (a) at (-0.04,0.80) {You mention something in passing.};
+  \draw[pointer] (a.east) -- (0.34,0.75);
+  \node[callout,anchor=west] (b) at (1.04,0.30) {It becomes a short, standalone fact with a type and an importance score.};
+  \draw[pointer] (b.west) -- (0.93,0.155);
+}
+\subsection{Knowledge graph}
+People, tools and projects named in your memories become a graph. Two are linked when the same memory mentions both.
+\shot{graph.png}{
+  \node[callout,anchor=east] (a) at (-0.04,0.62) {Show or hide a type. Colours match the dots.};
+  \draw[pointer] (a.east) -- (0.022,0.517);
+  \node[callout,anchor=east] (b) at (-0.04,0.30) {A bigger dot has more links.};
+  \draw[pointer] (b.east) -- (0.288,0.408);
+  \node[callout,anchor=west] (c) at (1.04,0.78) {Zoom, fit to screen and refresh.};
+  \draw[pointer] (c.west) -- (0.725,0.722);
+  \node[callout,anchor=west] (d) at (1.04,0.45) {The most connected names.};
+  \draw[pointer] (d.west) -- (0.985,0.44);
+}
+\subsection{Fact Explorer}
+\shot{facts.png}{
+  \node[callout,anchor=east] (a) at (-0.04,0.72) {Filter by type or importance.};
+  \draw[pointer] (a.east) -- (0.335,0.68);
+  \node[callout,anchor=east] (b) at (-0.04,0.30) {Open a card to see where the fact came from, or to delete it.};
+  \draw[pointer] (b.east) -- (0.24,0.40);
+  \node[callout,anchor=west] (c) at (1.04,0.62) {Importance, from 0 to 100\%.};
+  \draw[pointer] (c.west) -- (0.94,0.548);
+}
+
+\section{Architecture}
+\begin{center}
+\begin{tikzpicture}[node distance=8mm]
+\node[box,minimum width=3.3cm,minimum height=1.15cm] (ui) {\textbf{Next.js frontend}\\[-1pt]\footnotesize pages, live updates};
+\node[box,minimum width=3.6cm,minimum height=1.15cm,right=2.3cm of ui] (api) {\textbf{FastAPI backend}\\[-1pt]\footnotesize reply pipeline, jobs};
+\node[box,minimum width=3.3cm,minimum height=1.15cm,right=2.1cm of api] (ai) {\textbf{Google Gemini}\\[-1pt]\footnotesize chat, embeddings, names};
+\node[store,below=1.5cm of api,xshift=-6.1cm,text width=3.2cm] (pg) {\textbf{PostgreSQL}\\\footnotesize users, chats, memories: the original data};
+\node[store,right=5mm of pg,text width=3.2cm] (qd) {\textbf{Qdrant}\\\footnotesize second copy of the vectors};
+\node[store,right=5mm of qd,text width=3.2cm] (neo) {\textbf{Neo4j}\\\footnotesize names and how they connect};
+\node[store,right=5mm of neo,text width=3.2cm] (rd) {\textbf{Redis}\\\footnotesize chat history, live events};
+\draw[flow] ($(ui.east)+(0,0.17)$) -- node[above,font=\scriptsize]{requests} ($(api.west)+(0,0.17)$);
+\draw[flow] ($(api.west)+(0,-0.17)$) -- node[below,font=\scriptsize]{events, reply text} ($(ui.east)+(0,-0.17)$);
+\draw[flow,{Stealth[length=5pt]}-{Stealth[length=5pt]}] (api) -- (ai);
+\foreach \s in {pg,qd,neo,rd} \draw[flow] (api.south) -- ++(0,-0.65) -| (\s.north);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Why four stores?} Each answers a different kind of question. PostgreSQL keeps the original data and can also search by meaning. Neo4j finds memories through the names in them. Redis is fast and temporary. Qdrant holds a copy of the vectors that can grow separately from the main database.
+
+\textbf{One source of truth.} Only PostgreSQL holds data that can't be recreated. If Qdrant or Neo4j is lost, Memora refills it from PostgreSQL.
+
+\textbf{Failures stay small.} The app needs PostgreSQL and an AI provider. If anything else is down, chat still works with fewer features.
+
+\section{What happens to one message}
+\begin{center}
+\begin{tikzpicture}[x=1.55cm,y=-0.62cm,font=\footnotesize]
+\draw[densely dashed,note,line width=0.7pt] (3.9,-0.5) -- (3.9,7.9);
+\foreach \y/\a/\b/\t/\c in {
+0/0/0.6/{Embed the message}/note!25,
+1/0/2.0/{Work out what is being asked}/note!25,
+2/0/6.0/{Find names in the message}/black!10,
+3/0/0.8/{Save the message}/note!25,
+4/2.0/2.3/{Search three stores at once, rank, keep 8}/note!25,
+5/2.3/3.9/{Wait for the model's first word}/note!25,
+6/3.9/5.4/{Stream the reply}/note!45,
+7/6.0/8.2/{Save new facts, update the graph}/black!10}{
+ \fill[\c,draw=black!50,line width=0.3pt] (\a,\y) rectangle (\b,\y+0.62);
+ \node[anchor=west,fill=white,inner sep=1.5pt] at (\b+0.06,\y+0.31) {\t};}
+\node[note,anchor=south,font=\footnotesize\bfseries] at (3.9,-0.5) {first word appears};
+\draw[flow] (0,8.2) -- (9.6,8.2) node[below left,font=\scriptsize] {time (not to scale)};
+\end{tikzpicture}
+\end{center}
+Green steps happen before or during the reply. Grey steps can finish afterwards. Finding names is the slowest AI call, and the search doesn't need its result, so the reply no longer waits for it.
+
+\section{How memories are saved}
+\begin{enumerate}
+\item \textbf{Extract.} A language model rewrites the message as short facts and gives each a type.
+\item \textbf{Embed.} Each fact becomes a list of 1024 numbers. Texts with similar meanings get similar numbers.
+\item \textbf{Score.} Importance comes from the type, the number of names, emotion and length. Below 0.4, the fact is dropped.
+\item \textbf{Check for duplicates.} A new fact is skipped if one of the same type is at least 0.92 similar.
+\item \textbf{Store.} PostgreSQL first, then Qdrant and Neo4j in the background.
+\end{enumerate}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L c@{}}
+\toprule
+Type & Example & Starting importance\\\midrule
+Semantic & ``User is building Memora with FastAPI'' & 0.70\\
+Procedural & ``User writes tests before fixing a bug'' & 0.65\\
+Emotional & ``User felt proud after the demo'' & 0.60\\
+Episodic & ``User visited Lisbon in May'' & 0.50\\\bottomrule
+\end{tabularx}
+
+\section{How memories are found}
+\begin{center}
+\begin{tikzpicture}[node distance=6mm]
+\node[box,text width=1.9cm] (q) {\textbf{Question}\\\footnotesize embedded};
+\node[box,text width=3.5cm,right=of q] (s) {\textbf{Search}\\\footnotesize 15 per type, 10 from Qdrant, and graph matches};
+\node[box,text width=2.7cm,right=of s] (c) {\textbf{Shortlist}\\\footnotesize 15 closest to the question};
+\node[box,text width=2.3cm,right=of c] (r) {\textbf{Score}\\\footnotesize formula below};
+\node[box,text width=1.7cm,right=of r] (p) {\textbf{Best 8}\\\footnotesize to the model};
+\draw[flow] (q)--(s);\draw[flow] (s)--(c);\draw[flow] (c)--(r);\draw[flow] (r)--(p);
+\end{tikzpicture}
+\end{center}
+\[
+\text{score} = 0.50\,\text{similarity} + 0.20\,\text{importance} + 0.20\,\text{recency} + 0.10\,\text{decay}
+\]
+Recency falls from 1 to 0 over 30 days. Decay is a stored value that starts at 1; nothing lowers it yet.
+
+\textbf{Worked example.} A memory with similarity 0.80, importance 0.70, saved 15 days ago (recency 0.50) and decay 1:
+\[
+0.50(0.80)+0.20(0.70)+0.20(0.50)+0.10(1) = 0.40+0.14+0.10+0.10 = \mathbf{0.74}
+\]
+
+\textbf{The graph's part.} If the question names something, such as ``Neo4j'', every memory linked to that name joins the search, even when its wording is different.
+
+\section{Data model}
+\begin{minipage}[t]{0.53\linewidth}
+\textbf{PostgreSQL}\\[3pt]
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l >{\footnotesize}L@{}}
+\toprule
+users & Profile and preferences\\
+sessions & One row per chat: title, starred, archived\\
+messages & Every message, linked to its session\\
+memories & \code{content}, \code{memory\_type}, \code{embedding} (1024 numbers), \code{importance\_score}, \code{entities}, \code{source\_session\_id}, \code{expires\_at}\\\bottomrule
+\end{tabularx}\\[4pt]
+\footnotesize Deleting a memory sets \code{expires\_at}, and every query skips expired rows.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.43\linewidth}
+\textbf{Neo4j}\\[6pt]
+\begin{tikzpicture}[ent/.style={circle,draw=note,fill=note!12,font=\footnotesize,minimum size=1.15cm,inner sep=1pt}]
+\node[ent] (f) at (0,1.5) {FastAPI};
+\node[ent] (n) at (0,-0.3) {Neo4j};
+\node[store,text width=2.3cm,font=\footnotesize] (m) at (4.3,0.6) {\textbf{Memory}\\building Memora with FastAPI, Neo4j\ldots};
+\draw[flow] (f) -- node[above,sloped,font=\tiny\ttfamily]{MENTIONED\_IN} (m);
+\draw[flow] (n) -- node[below,sloped,font=\tiny\ttfamily]{MENTIONED\_IN} (m);
+\draw[line width=0.6pt] (f) -- node[left,font=\tiny\ttfamily,align=right]{RELATED\_TO\\strength 1} (n);
+\end{tikzpicture}\\[2pt]
+\footnotesize \code{strength} goes up by one each time two names appear together again.
+\end{minipage}
+
+\section{Code to know}
+Four parts of the code explain most of the project.
+
+\textbf{Searching every store at once} (\code{multi\_hop\_retriever.py}). The searches wait on the network, so running them together takes as long as the slowest one, not the sum.
+\begin{lstlisting}[language=Python]
+warm, cold, graph = await asyncio.gather(
+    self._search_warm_stores(query, analysis.search_memory_types),  # PostgreSQL
+    self._search_cold_store(query),                                 # Qdrant
+    self._graph_lookup(analysis.key_entities, query.user_id),       # Neo4j
+)
+merged = self._deduplicate([*warm, *cold, *graph])
+ranked = self._closest(merged, query.query_embedding)[:settings.max_retrieval_candidates]
+\end{lstlisting}
+
+\textbf{Nearest memories in SQL} (the memory stores). pgvector's \code{<=>} is cosine distance, so the smallest values are the closest meanings.
+\begin{lstlisting}[language=SQL]
+SELECT * FROM memories
+WHERE user_id = :user_id AND memory_type = 'semantic'
+  AND (expires_at IS NULL OR expires_at > NOW())
+ORDER BY embedding <=> CAST(:embedding AS vector)
+LIMIT :top_k
+\end{lstlisting}
+
+\textbf{Linking a name to a memory} (\code{graph\_client.py}). \code{MERGE} creates something only if it doesn't exist, so running it twice is safe.
+\begin{lstlisting}
+MATCH (e:Entity {text: $text, user_id: $uid}), (m:Memory {id: $mid})
+MERGE (e)-[:MENTIONED_IN]->(m)
+\end{lstlisting}
+
+\textbf{Moving to a different model} (\code{core/llm.py}). Every chat call goes through this file, so the rest of the app doesn't depend on one provider. If the main Gemini model fails or is at its limit, the reply is tried again with a second one.
+
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l L@{}}
+\toprule
+\textnormal{\textbf{Backend folder}} & \textbf{What it does}\\\midrule
+api/ & HTTP endpoints: chat, sessions, memories, dashboard, graph, explore, events, health\\
+core/orchestration/ & Runs the steps for each message and streams progress\\
+core/retrieval\_engine/ & Question analysis, search, ranking, choosing the 8 memories\\
+core/long\_term\_memory/ & Saving, scoring, duplicates, consolidation\\
+core/knowledge\_graph/ & Reading and writing Neo4j\\
+core/perception/ & Embeddings, names and memory type\\
+core/working\_memory/ & Recent messages, and summaries of long chats\\
+services/ & Dashboard, rebuilding the index, filling in missing names\\\bottomrule
+\end{tabularx}
+
+\section{Live updates, security and testing}
+\textbf{Live updates.} When a memory is saved, the backend publishes an event on Redis. Open pages listen on one long-lived connection and reload only what changed. Redis pub/sub forgets events nobody hears, so it only carries news to the browser; the graph is always updated directly.
+
+\textbf{Security.} Supabase handles Google sign-in. The backend checks the signed token on every request, takes the user ID from it, and filters every query by that ID. A request for someone else's chat gets ``not found''.
+
+\textbf{Testing.} 36 automated tests cover the reply pipeline, saving, search, graph sync, token checks and running without Redis. Most replace the databases and AI with stand-ins, so they finish in under a second.
+
+\textbf{Consolidation.} Ending a session starts a job that reads episodic memories, extracts 3 to 5 lasting facts and resolves contradictions between existing ones.
+
+\section{Measured results}\label{sec:results}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[ybar,width=8.6cm,height=5.4cm,bar width=13pt,ymin=0,ymax=112,ylabel={Questions (\%)},ylabel style={font=\footnotesize},
+ symbolic x coords={Top 1,Top 3,Top 8},xtick=data,enlarge x limits=0.25,tick label style={font=\footnotesize},
+ nodes near coords,every node near coord/.append style={font=\scriptsize},axis lines*=left,ytick={0,50,100},
+ legend style={font=\scriptsize,draw=none,at={(0.02,0.98)},anchor=north west,legend columns=1},title={\footnotesize\bfseries Right memory found within\ldots}]
+\addplot[fill=black!18,draw=black!50] coordinates {(Top 1,7.2)(Top 3,21.7)(Top 8,28.9)};
+\addplot[fill=note!55,draw=note] coordinates {(Top 1,19.3)(Top 3,62.7)(Top 8,96.4)};
+\legend{Before,Now}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[xbar,width=7.6cm,height=5.4cm,bar width=10pt,xmin=0,xmax=5.2,xlabel={Seconds},xlabel style={font=\footnotesize},
+ symbolic y coords={Memory list,Dashboard,First word},ytick=data,enlarge y limits=0.3,tick label style={font=\footnotesize},
+ nodes near coords,every node near coord/.append style={font=\scriptsize},axis lines*=left,title={\footnotesize\bfseries Response time (median)},
+ /pgf/number format/.cd,fixed,precision=2]
+\addplot[fill=note!55,draw=note] coordinates {(0.08,Memory list)(0.20,Dashboard)(1.95,First word)};
+\addplot[fill=black!18,draw=black!50] coordinates {(0.29,Memory list)(0.32,Dashboard)(4.23,First word)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\begin{tabularx}{\linewidth}{@{}L r r l@{}}
+\toprule
+\textbf{Measure} & \textbf{Before} & \textbf{Now} & \textbf{Change}\\\midrule
+Questions where the right memory is among the 8 sent to the model & 28.9\% & 96.4\% & 3.3 times\\
+Memory text sent to the model, compared with sending all of it & -- & -- & 92\% less\\
+Time to the first word of a reply & 4.23 s & 1.95 s & 54\% less\\
+Memory list request & 293 ms & 82 ms & 72\% less\\
+Dashboard request & 316 ms & 196 ms & 38\% less\\
+Redis commands per month while idle & 4.2 million & 0 & \\
+Installed backend packages & 1021 MB & 299 MB & 71\% less\\
+API starts with Redis, Qdrant and Neo4j all down & No & Yes & \\\bottomrule
+\end{tabularx}
+
+\textbf{How it was measured}
+\begin{itemize}
+\item \textbf{Retrieval:} 100 hand-written memories and 83 questions, each with one right answer, using real Gemini embeddings. Questions avoid the memory's own words. The graph was left out. This is a small test made for this project, not a public benchmark.
+\item \textbf{Speed:} two versions on the same machine, with 1,000 memories, a 20 ms delay to the database, and AI calls replaced by fixed delays. The live site depends on Gemini and distance: one reply there measured 7.1 seconds to the first word.
+\item \textbf{Repeatable:} the scripts and raw results are in the repository's \weblink{https://github.com/Parul2007/Memora/tree/main/benchmarks}{\code{benchmarks}} folder.
+\end{itemize}
+
+\section{Problems worth explaining}
+\subsection{The right memory was thrown away before ranking}
+\textbf{Symptom.} In the retrieval test, the answer reached the model for only 29\% of questions, though the embeddings were good.\\
+\textbf{Cause.} The search returned up to 70 candidates, and the list was cut to 15 by \emph{importance}. A relevant but ordinary fact was removed before anything compared it with the question.\\
+\textbf{Fix.} Cut by similarity, and let importance count only in the final score. The result rose to 96\%.\\
+\textbf{Lesson.} Measure each stage. A good final ranking can't recover what an earlier step dropped.
+
+\subsection{Replies waited for work they didn't need}
+\textbf{Cause.} Finding names in the message ran before the search, but the search never used the result.\\
+\textbf{Fix.} Start the AI calls together, and collect the slow one after the reply. The first word arrives 54\% sooner in the controlled test.
+
+\subsection{An idle worker used up the Redis plan}
+\textbf{Cause.} The separate Celery worker asks Redis for jobs every second. That is about 4 million commands a month, against a free limit of 500,000.\\
+\textbf{Fix.} Run background jobs inside the API, keep the worker as an option, and make Redis optional everywhere.
+
+\subsection{New facts sometimes missed the graph}
+\textbf{Cause.} When the AI provider was overloaded, names couldn't be found, and nothing tried again.\\
+\textbf{Fix.} Save the memory anyway and mark names as missing. A check every 10 minutes fills them in.
+
+\section{Design choices}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm} L L@{}}
+\toprule
+\textbf{Choice} & \textbf{Why} & \textbf{Cost}\\\midrule
+Save facts, not whole chats & Short, clear and easy to search or delete & An extra AI call per message; details can be lost\\
+Server-sent events, not WebSockets & Updates only go one way, and browsers reconnect by themselves & The browser can't reply on the same connection\\
+Jobs inside the API & Nothing extra to host, and no idle cost & Heavy jobs share the API's memory; a restart can drop one\\
+Hosted AI models & No GPU, and a small install & Depends on someone else's limits and speed\\
+Vectors in PostgreSQL and Qdrant & Search survives if Qdrant is down & Two copies to keep in step\\\bottomrule
+\end{tabularx}
+
+\section{Limits and next steps}
+\begin{itemize}
+\item Old memories are never removed. Code for decay and retention exists but isn't scheduled, because it deletes data and needs testing.
+\item The right memory is ranked first only 19\% of the time. The model sees all 8, but better weights would help most in long lists.
+\item Names aren't merged when spelled differently, so ``Neo4j'' and ``Neo4J'' would be two dots.
+\item The retrieval test should grow: more people, longer histories and questions that need several memories.
+\end{itemize}
+
+\section{Terms}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L@{}}
+Embedding & A list of numbers that represents the meaning of a text.\\
+Cosine similarity & How closely two embeddings point the same way. 1 means the same direction.\\
+RAG & Retrieval-augmented generation: find relevant text first, then give it to the model with the question.\\
+Vector database & A database that finds the nearest embeddings quickly.\\
+Server-sent events & A connection the server keeps open to send updates to the browser.\\
+JWT & A signed token that proves who is making a request.\\
+\end{tabularx}
+\end{document}

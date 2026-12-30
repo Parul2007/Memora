@@ -13,12 +13,12 @@
     "dashboard": {
       "before": {
         "median_ms": 316,
-        "p95_ms": 318,
+        "p95_ms": 319,
         "runs": 30
       },
       "after": {
         "median_ms": 196,
-        "p95_ms": 221,
+        "p95_ms": 219,
         "runs": 30
       },
       "median_reduction_percent": 38.0
@@ -38,12 +38,12 @@
     },
     "chat_first_word": {
       "before": {
-        "median_ms": 4225,
-        "p95_ms": 4264,
+        "median_ms": 4227,
+        "p95_ms": 4286,
         "runs": 15
       },
       "after": {
-        "median_ms": 1952,
+        "median_ms": 1953,
         "p95_ms": 1994,
         "runs": 15
       },

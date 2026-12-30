@@ -1,0 +1,28 @@
+{
+  "embedding_model": "gemini-embedding-2",
+  "memories": 100,
+  "questions": 83,
+  "results": {
+    "keyword_search": {
+      "hit_at_1": 6.0,
+      "hit_at_3": 8.4,
+      "hit_at_8": 13.3,
+      "mrr": 0.079,
+      "context_reduction_percent": 94.3
+    },
+    "memora_before_fix": {
+      "hit_at_1": 7.2,
+      "hit_at_3": 21.7,
+      "hit_at_8": 28.9,
+      "mrr": 0.151,
+      "context_reduction_percent": 92.1
+    },
+    "memora": {
+      "hit_at_1": 19.3,
+      "hit_at_3": 62.7,
+      "hit_at_8": 96.4,
+      "mrr": 0.441,
+      "context_reduction_percent": 91.9
+    }
+  }
+}

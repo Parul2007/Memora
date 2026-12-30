@@ -1,51 +1,59 @@
-# Memory System
+# Memory system
 
-Memora's core capability is transforming transient, unstructured data into persistent, categorized memory. The system abandons flat text logging in favor of cognitive stratification.
+## Types
 
-## Memory Types
+| Type | Example | Starting importance |
+| :--- | :--- | :--- |
+| Semantic | "User is building Memora with FastAPI" | 0.70 |
+| Procedural | "User writes tests before fixing a bug" | 0.65 |
+| Emotional | "User felt proud after the demo" | 0.60 |
+| Episodic | "User visited Lisbon in May" | 0.50 |
 
-Data is routed into four distinct cognitive streams:
-* **Episodic:** Sequential, point-in-time records of events and user interactions. Ideal for chronological reconstruction.
-* **Semantic:** Distilled facts, entities, and generalized world knowledge decoupled from the context of when it was learned.
-* **Emotional:** Sentiment extraction and emotional trajectory mapping, used to adapt tone and response behavior.
-* **Procedural:** Implicit rules, system preferences, and instructional constraints that dictate *how* tasks should be executed.
+## Saving a memory
 
-## Memory Lifecycle
+1. A language model rewrites the message as short facts and gives each a type. Small talk produces none.
+2. Each fact is embedded as 1024 numbers.
+3. **Importance** is scored from the type, the number of entities, emotion and length. Anything under 0.4 is dropped.
+4. **Duplicates** are dropped: a fact is a duplicate if a memory of the same type has a cosine similarity of 0.92 or more.
+5. The memory is saved in PostgreSQL, then copied to Qdrant and Neo4j.
+
+If the AI provider is overloaded when entities are extracted, the memory is saved without them. A background pass looks for these every 10 minutes and links them (`backend/services/memory_entities.py`).
+
+## Finding memories
+
+1. **Search.** The nearest 15 of each requested type from PostgreSQL, the nearest 10 of any type from Qdrant, and every memory linked in Neo4j to a name in the question.
+2. **Shortlist.** Duplicates are merged and the 15 closest to the question are kept.
+3. **Score.** Each one gets
+
+   ```
+   0.50 × similarity + 0.20 × importance + 0.20 × recency + 0.10 × decay
+   ```
+
+   Recency falls from 1 to 0 over 30 days.
+4. **Pick.** The best 8 go in the prompt, within a limit of about 3,000 tokens.
+
+The shortlist must be cut by similarity. It used to be cut by importance, and the memory that answered the question reached the model only 29% of the time. Cutting by similarity raised that to 96% ([benchmarks](../benchmarks/README.md)).
+
+## The graph
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Ingestion
-    Ingestion --> Extraction: Deduplication & Normalization
-    Extraction --> Storage: Polyglot Routing
-    
-    state Storage {
-        Postgres --> Ledger
-        Neo4j --> Graph
-        Qdrant --> Vectors
-    }
-    
-    Storage --> EventPropagation
-    EventPropagation --> [*]: SSE Broadcast
+flowchart LR
+    F((FastAPI)) -->|MENTIONED_IN| M1[Memory: building Memora...]
+    N((Neo4j)) -->|MENTIONED_IN| M1
+    F ---|RELATED_TO, strength 2| N
 ```
 
-## Ingestion & Extraction
+- **Nodes** are `Entity` (name, label, owner) and `Memory` (ID, type, importance).
+- **`MENTIONED_IN`** links an entity to a memory that names it.
+- **`RELATED_TO`** links entities named in the same memory. Its `strength` goes up by one each time they appear together again.
+- Labels are person, place, organization, date, event, product, technology and concept.
 
-1. **Gateway Reception:** Unstructured text hits the FastAPI ingestion endpoint.
-2. **Deduplication:** A fast similarity check runs against recent short-term memory to prevent echoing and identical re-ingestion.
-3. **Pipeline Processing:** Celery workers pick up the payload and utilize HuggingFace/LangChain models to extract canonical entities and classify the memory type.
+Deleting a memory removes its node, and any entity that no other memory mentions.
 
-## Storage Routing
+## Consolidation
 
-Instead of a monolithic database, memories are shattered and routed based on access pattern utility:
-* **Vector Store (Qdrant):** The raw text is embedded and stored for fast semantic similarity search.
-* **Property Graph (Neo4j):** Extracted entities (nodes) and their relationships (edges) are merged into the canonical knowledge graph.
-* **Relational DB (Postgres):** The immutable event record and metadata are stored in the SQL ledger.
+Ending a session starts a job that reads the episodic memories, asks the model for 3 to 5 lasting facts, resolves contradictions between existing facts, and saves the new ones as semantic memories.
 
-## Retrieval & Consolidation
+## Not in use yet
 
-Retrieval in Memora is hybrid. When a query is received:
-1. **Semantic Search:** Qdrant finds conceptually similar past interactions.
-2. **Graph Traversal:** Neo4j traverses the relationships of any entities identified in the query.
-3. **Assembly:** The retrieval engine reconstructs a dynamic context payload to inject into the LLM prompt.
-
-**Consolidation:** Background workers periodically scan semantic memories, merging redundant facts and updating the canonical truth via the `belief_updater.py` pipeline.
+Code for decay, retention and compression exists in `backend/core/long_term_memory/lifecycle/`, but nothing schedules it. Decay and retention delete memories, so they need testing first.

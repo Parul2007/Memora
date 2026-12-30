@@ -433,7 +433,7 @@ async def end_session(
             },
         )
 
-@router.get("/wipe")
+@router.delete("/wipe")
 async def wipe_user_data(
     current_user: UUID = Depends(get_current_user),
 ):

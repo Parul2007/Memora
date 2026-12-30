@@ -1,44 +1,43 @@
 # Deployment
 
-Memora relies on multiple microservices and distributed storage engines. To eliminate "it works on my machine" issues, the entire stack is containerized using Docker and Docker Compose.
-
-## Architecture
-
-* **Frontend Container:** Next.js application built using Alpine Node.
-* **Backend Container:** FastAPI server running via Uvicorn.
-* **Worker Container:** Celery worker running identical Python backend image logic.
-* **Storage Containers:** PostgreSQL (pgvector), Neo4j, Qdrant, and Redis.
-
-## Docker Orchestration
-
-The `docker/docker-compose.yml` file is the source of truth for local deployment.
-It provisions an isolated bridge network (`memora-net`) and manages dependency startup ordering using strict `healthcheck` conditions.
+## With Docker
 
 ```bash
+cp .env.example .env                  # add an AI key
+cp .env.example frontend/.env.local   # add the NEXT_PUBLIC_ values
 cd docker
 docker compose up --build
 ```
 
-### Startup Flow
+This starts PostgreSQL, Redis, Qdrant, Neo4j, the API on port 8000 and the frontend on port 3000.
 
-1. **Base Services:** Redis, Qdrant, and Postgres boot up.
-2. **Graph Init:** Neo4j boots and waits for port availability.
-3. **Health Validation:** The backend container waits until Postgres, Redis, and Neo4j pass their health checks (e.g., `pg_isready`).
-4. **API Boot:** FastAPI initializes. The lifespan hook executes `init_neo4j()` and `init_qdrant()`.
-5. **Workers:** Celery workers attach to the Redis broker.
-6. **Frontend:** The Next.js container binds to port 3000 and connects to the backend API.
+## Hosted, on free plans
 
-## Environment Variables
+| Part | Service |
+| :--- | :--- |
+| Frontend | Vercel, root folder `frontend` |
+| Backend | Railway, using `railway.toml` |
+| PostgreSQL and sign-in | Supabase, session pooler on port 5432 |
+| Vectors | Qdrant Cloud |
+| Graph | Neo4j Aura |
+| Redis | Upstash |
+| AI | Google Gemini |
 
-The stack relies on a `.env` file mounted into the containers. Critical variables include:
-* `POSTGRES_URL`
-* `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`
-* `QDRANT_URL`
-* `REDIS_URL`
+Every push to `main` redeploys both sides.
 
-## Production Deployment
+### Settings the backend needs
 
-For production (`docker-compose.prod.yml` and `Dockerfile.frontend.prod`), the architecture changes:
-* **Frontend:** Built statically and served via a lightweight Nginx container rather than the Next.js dev server.
-* **Backend:** Scaled behind Gunicorn with multiple Uvicorn workers.
-* **Security:** Ports for Neo4j and Postgres are not exposed externally, locked within the private `memora-net` bridge.
+`POSTGRES_URL`, `GEMINI_API_KEY`, `SUPABASE_URL`, `QDRANT_URL`, `QDRANT_API_KEY`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `REDIS_URL`
+
+The frontend needs `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. [`.env.example`](../.env.example) lists the rest.
+
+## Checking it works
+
+- `GET /health/live`: the process is up.
+- `GET /health/ready`: the state of each database and the AI provider.
+
+## Things to know
+
+- **Free databases pause.** Supabase and Qdrant pause when unused, and Neo4j Aura deletes idle free databases. An empty Neo4j or Qdrant is refilled from PostgreSQL when its address or the embedding model changes.
+- **Changing the embedding model** embeds every memory again on the next start.
+- **Supabase's port 6543 doesn't work**, because asyncpg uses prepared statements. The app refuses to start with it.

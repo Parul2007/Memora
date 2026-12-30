@@ -1,266 +1,110 @@
 <div align="center">
 
+<img src="frontend/public/logo.png" alt="" width="72">
+
 # Memora
 
-**Memory Operating System for persistent context generation and knowledge retrieval.**
+**A chat assistant with long-term memory.** Tell it something once and it still knows in the next conversation.
 
-Memora transforms isolated, stateless interactions into an enduring, interactive knowledge graph. Engineered with advanced entity extraction, semantic retrieval, and real-time event streaming, it provides autonomous, long-term memory for intelligent systems.
+[**Live site**](https://memora-smoky.vercel.app) · [**Watch the video**](docs/memora-video.mp4) · [**Project brief (PDF)**](docs/memora-brief.pdf)
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-336791?style=flat-square&logo=postgresql&logoColor=white)
-![Neo4j](https://img.shields.io/badge/Neo4j-5.0-018bff?style=flat-square&logo=neo4j&logoColor=white)
-![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-FF5252?style=flat-square)
-![Redis](https://img.shields.io/badge/Redis-Pub%2FSub-DC382D?style=flat-square&logo=redis&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?style=flat-square&logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-All_Rights_Reserved-red?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-336791?logo=postgresql&logoColor=white)
+![Neo4j](https://img.shields.io/badge/Neo4j-018bff?logo=neo4j&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-DC244C)
+
+<a href="docs/memora-video.mp4"><img src="docs/assets/video-preview.gif" alt="Memora answering a question from saved memories, then the knowledge graph" width="820"></a>
 
 </div>
 
----
+## What it does
 
-## Why Memora Exists
+- **Remembers.** Facts are pulled out of your messages and saved. A new chat can use all of them.
+- **Shows its sources.** Beside every reply you see which memories it used and how closely each one matched.
+- **Connects.** People, tools and projects become a graph you can explore.
+- **Stays yours.** You can read, search and delete every memory.
 
-Current Large Language Models (LLMs) are inherently stateless. While traditional RAG (Retrieval-Augmented Generation) systems attempt to solve this by dumping conversational history into a vector database, this approach breaks down at scale. 
+## Measured results
 
-**The Problem:**
-* **Context limits:** Context windows are temporary, leading to eventual amnesia.
-* **Fragmentation:** Chat history becomes a disconnected sequence of linear documents.
-* **Trapped Knowledge:** Facts are buried within unstructured conversation logs.
-* **Retrieval degradation:** As memory scales, flat vector retrieval returns noisy, irrelevant context.
+| | Before | Now |
+| :--- | ---: | ---: |
+| Questions where the right memory reaches the model | 29% | **96%** |
+| Time to the first word of a reply | 4.2 s | **2.0 s** |
+| Memory text sent to the model, compared with sending everything | | **92% less** |
+| Memory list request | 293 ms | **82 ms** |
+| Installed backend packages | 1021 MB | **299 MB** |
+| API starts with Redis, Qdrant and Neo4j all down | No | **Yes** |
 
-**The Memora Approach:**
-Memora operates as a persistent Memory OS. It parses data in real-time, extracts canonical entities, and maps relationships into a highly structured graph. Instead of retrieving raw conversation logs, Memora reconstructs high-dimensional context dynamically, ensuring AI systems can leverage years of historical knowledge with sub-second latency and zero hallucination risk.
+Speeds come from a controlled test with fixed AI response times, not from the live site. [Method, limits and scripts](benchmarks/README.md).
 
-## Architecture Highlights
-
-Memora is a complex, distributed AI system, utilizing specialized databases to handle distinct workloads.
-
-* **Polyglot Persistence:** We decouple storage based on access patterns. Relational ledgers live in Postgres, high-dimensional dense vectors in Qdrant, and multi-hop entity relationships in Neo4j.
-* **Graph-First Retrieval:** By extracting a canonical taxonomy into a property graph, Memora injects deterministic, structural context into reasoning engines, vastly outperforming flat semantic search.
-* **Event-Driven Reactivity:** A Redis-backed Pub/Sub architecture feeds a Server-Sent Events (SSE) pipeline, broadcasting state mutations to the Next.js frontend with zero polling overhead.
-* **Long-Term Memory Design:** Data is asynchronously ingested, parsed by Celery workers, and categorized into episodic, semantic, and procedural states without blocking the primary user thread.
-
-## System Architecture
+## How it works
 
 ```mermaid
-graph TD
-    USER[User / Client] <-->|REST & SSE| API[FastAPI Backend]
-
-    subgraph Frontend [Next.js Client]
-        UI[React Components]
-        STATE[Zustand State]
-        EVENTS[Global Reactivity]
-        
-        EVENTS -.-> STATE
-        STATE -.-> UI
-    end
-    
-    USER <--> Frontend
-
-    subgraph Memory Pipeline
-        API -->|Async Tasks| CELERY[Celery Workers]
-        CELERY --> EXTRACT[Entity Extraction]
-        CELERY --> SYNC[State Consolidation]
-    end
-
-    subgraph Polyglot Databases
-        EXTRACT -->|Vector Embeddings| QDRANT[(Qdrant)]
-        EXTRACT -->|Relational Graph| NEO4J[(Neo4j)]
-        SYNC -->|Chronological Ledger| PG[(PostgreSQL)]
-    end
-
-    subgraph Event Architecture
-        CELERY -.->|Pub/Sub| REDIS[(Redis)]
-        REDIS -.->|Event Stream| API
-    end
+flowchart LR
+    A[Your message] --> B[Embed it and<br/>work out what is asked]
+    B --> C{Search at the same time}
+    C --> D[(PostgreSQL<br/>vectors)]
+    C --> E[(Qdrant<br/>vectors)]
+    C --> F[(Neo4j<br/>graph)]
+    D --> G[Rank and keep<br/>the best 8]
+    E --> G
+    F --> G
+    G --> H[Reply, streamed]
+    H --> I[Save new facts and<br/>update the graph]
 ```
 
-## Memory Flow
+Memories are ranked by `0.5 × similarity + 0.2 × importance + 0.2 × recency + 0.1 × decay`.
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant A as FastAPI Gateway
-    participant C as Celery Pipeline
-    participant D as Polyglot Stores
-    participant S as SSE Stream
+PostgreSQL holds the original data, and the other stores can be rebuilt from it. If Redis, Qdrant or Neo4j goes down, chat keeps working.
 
-    U->>A: Submit Observation / Chat
-    A->>C: Queue Ingestion Task
-    
-    par Knowledge Processing
-        C->>C: Extract Canonical Entities
-        C->>C: Classify Memory Type
-    end
-    
-    par Multi-DB Storage
-        C->>D: Write Edges & Nodes (Neo4j)
-        C->>D: Write Dense Vectors (Qdrant)
-        C->>D: Write Immutable Ledger (Postgres)
-    end
-    
-    D-->>C: Transaction Committed
-    C->>S: Publish to Redis Pub/Sub
-    S-->>U: SSE: Emit GraphUpdated & MemoryCreated
-```
-
-## Feature Showcase
-
-### Memory Engine
-* **Cognitive Stratification:** Categorizes data into episodic (events), semantic (facts), emotional (sentiment), and procedural (rules) memory.
-* **Asynchronous Ingestion:** Heavy NLP and extraction workloads run in background workers, ensuring a non-blocking user experience.
-* **Immutable Ledgers:** Every memory modification is historically versioned for absolute forensic traceability.
-
-### Knowledge Graph
-* **Automated Extraction:** Uses LLMs to dynamically parse unstructured input into nodes and edges.
-* **Relationship Visualization:** Renders interactive, force-directed 2D graphs to explore memory clusters spatially.
-* **Canonical Deduplication:** Prevents entity duplication by dynamically linking new observations to existing graph nodes.
-
-### Search & Retrieval
-* **Vector Semantic Search:** Retrieves context based on conceptual meaning using HuggingFace embeddings.
-* **Dynamic Context Assembly:** Synthesizes relevant graph sub-networks and episodic logs to augment LLM prompts.
-* **Multi-hop Traversal:** Leverages Cypher queries to understand complex relationships (e.g., "Where does the CEO of X live?").
-
-### Timeline
-* **Chronological Navigation:** A scrolling ledger of state changes over time.
-* **Event Filtering:** Isolate memories by type, source, or temporal proximity.
-* **Audit Tracing:** View the precise origin and extraction metadata of any given fact.
-
-### Explorer
-* **Entity Workspaces:** Dedicated views for inspecting a specific entity and all its $N$-degree connections.
-* **Knowledge Navigation:** Traverse the knowledge graph node-by-node to uncover hidden relational insights.
-* **Fact Consolidation:** View all historical observations that contributed to an entity's current state.
-
-### Event Architecture
-* **Global Reactivity:** The UI updates instantly when background extraction completes.
-* **SSE Pipelines:** Lightweight, unidirectional streams maintain connection stability with heartbeat timeouts.
-* **Redis Pub/Sub:** Decouples the ingestion workers from the API tier, ensuring high scalability.
+More detail: [architecture](docs/architecture.md) · [memory system](docs/memory-system.md) · [deployment](docs/deployment.md)
 
 ## Screenshots
 
-<div align="center">
-  <img src="/docs/assets/dashboard.png" alt="Dashboard" width="800"/>
-  <br/>
-  <em>System Dashboard & Intelligence Overview</em>
-</div>
-<br/>
-<div align="center">
-  <img src="/docs/assets/chat_workspace.png" alt="Chat Workspace" width="800"/>
-  <br/>
-  <em>Chat Workspace with Real-time Context Injection</em>
-</div>
-<br/>
-<div align="center">
-  <img src="/docs/assets/knowledge_graph.png" alt="Knowledge Graph" width="800"/>
-  <br/>
-  <em>Interactive Knowledge Graph Visualization</em>
-</div>
-<br/>
-<div align="center">
-  <img src="/docs/assets/explorer.png" alt="Explorer Workspace" width="800"/>
-  <br/>
-  <em>Entity Explorer & Fact Inspection</em>
-</div>
-<br/>
-<div align="center">
-  <img src="/docs/assets/timeline.png" alt="Timeline" width="800"/>
-  <br/>
-  <em>Chronological Memory Timeline</em>
-</div>
-<br/>
-<div align="center">
-  <img src="/docs/assets/memory_workspace.png" alt="Memory Workspace" width="800"/>
-  <br/>
-  <em>Memory Inspection Workspace</em>
-</div>
+| | |
+| :---: | :---: |
+| ![Chat](docs/assets/chat.png)<br/>**Chat**, with the memories behind the answer | ![Knowledge graph](docs/assets/graph.png)<br/>**Knowledge graph** |
+| ![Fact Explorer](docs/assets/facts.png)<br/>**Fact Explorer** | ![Entity Explorer](docs/assets/explorer.png)<br/>**Entity Explorer** |
 
-## Tech Stack
+## Built with
 
-| Layer | Technologies |
+| Part | Tools |
 | :--- | :--- |
-| **Frontend** | Next.js 16, React 19, TailwindCSS, Zustand, React Force Graph |
-| **Backend** | FastAPI, Celery, SQLAlchemy, SSE Starlette |
-| **AI Models** | HuggingFace Transformers, SentenceTransformers, LangChain |
-| **Databases** | PostgreSQL (pgvector), Neo4j 5, Qdrant, Redis 7 |
-| **Infrastructure** | Docker, Docker Compose |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS, Zustand, SWR |
+| Backend | FastAPI, SQLAlchemy, server-sent events, Celery (optional) |
+| AI | Google Gemini for chat, embeddings and entity extraction, or Hugging Face models |
+| Data | PostgreSQL with pgvector, Qdrant, Neo4j, Redis |
+| Hosting | Vercel, Railway, Supabase |
 
-## Repository Structure
+## Run it
 
-```text
-memora/
-├── frontend/        # Next.js 16 application, Global Reactivity, UI components
-├── backend/         # FastAPI, Celery workers, ML pipelines, API routing
-│   ├── api/         # REST and SSE endpoints
-│   ├── core/        # Reasoning engine, entity extractors, long-term memory logic
-│   └── models/      # Pydantic schemas and SQLAlchemy ORM models
-├── docker/          # Compose files, Dockerfiles, and database initialization scripts
-├── docs/            # Architecture decision records and deployment documentation
-└── tests/           # Backend integration and unit tests
-```
+You need Docker and a free [Gemini API key](https://aistudio.google.com/apikey).
 
-## Getting Started
-
-### Prerequisites
-* Docker and Docker Compose
-* Node.js v22+
-* Python 3.11+
-
-### Environment Setup
-Create a `.env` file in the root directory based on `.env.example`:
 ```bash
-cp .env.example .env
+git clone https://github.com/Parul2007/Memora.git
+cd Memora
+cp .env.example .env                  # set GEMINI_API_KEY
+cp .env.example frontend/.env.local   # set the NEXT_PUBLIC_ values
+cd docker && docker compose up --build
 ```
 
-### Docker Setup (Recommended)
-The fastest way to run Memora is via the provided Docker orchestration. This provisions all 4 databases and the microservices on an isolated bridge network.
+Open http://localhost:3000. The API documentation is at http://localhost:8000/docs.
+
+Run the tests with:
+
 ```bash
-cd docker
-docker compose up --build
+pip install -r requirements.txt
+CI=true PYTHONPATH=. pytest tests
 ```
 
-### Local Development
+## Known limits
 
-**Backend Startup**
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r ../requirements.txt
-python -m uvicorn main:app --reload --port 8000
-```
+- Decay and retention code exists but isn't scheduled yet, so old memories are never removed automatically.
+- The retrieval test has 100 memories from one invented person. Results on larger or messier data may differ.
+- Free AI plans are sometimes overloaded, which slows replies.
 
-**Frontend Startup**
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## License
 
-## Roadmap
-
-- [ ] **Typed Graph Relationships:** Expansion of edge metadata to support bidirectional and temporal relationship types.
-- [ ] **Enhanced Entity Extraction:** Support for custom schema enforcement during entity parsing.
-- [ ] **Knowledge Synthesis:** Background cron workers that consolidate redundant semantic memories into higher-order concepts.
-- [ ] **Advanced Memory Retrieval:** Hybrid search strategies combining exact-match Cypher queries with semantic Qdrant fallbacks.
-
-## Contributing
-
-Memora is currently maintained by the author and is not accepting external contributions. 
-
-## License & Usage
-
-This repository is publicly viewable for:
-* Educational purposes
-* Technical evaluation
-* Portfolio review
-
-All rights remain with the author. 
-
-Written permission is required before:
-* Reuse
-* Redistribution
-* Modification
-* Commercial deployment
-
-For permissions, please contact the repository owner.
+All rights reserved. You're welcome to read the code for learning or evaluation. Please ask before reusing it.
