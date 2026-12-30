@@ -21,6 +21,7 @@ from backend.models.message import (
     MessageRole,
 )
 from backend.core.llm import chat_options
+from backend.core.perception.embedder import embed_text
 from backend.core.perception.parser import parse
 from backend.core.working_memory.session_store import (
     session_store,
@@ -418,40 +419,40 @@ class CognitiveOrchestrationBus:
                     logger.exception("user_message_insert_failed")
                     # Non-fatal — message is in session_store, continue with response
 
-                # Real-Time Perception & Retrieval
-                try:
-                    self.state_machine.transition(turn, ConversationState.RECEIVED)
-                    # Runs alongside perception: both wait on the model
-                    analysis_task = asyncio.create_task(self.query_analyzer.analyze(turn.query, None))
-                    perception = await parse(turn.query, session_id=session_id, user_id=turn.user_id)
-                    turn.perception_result = perception
-                    self.state_machine.transition(turn, ConversationState.PERCEIVED)
-                    if perception and perception.entities:
-                        evt_entity = {"event": "entity_extracted", "data": {"entities": [e.get("text", "") for e in perception.entities]}, "timestamp": datetime.now(timezone.utc).isoformat()}
-                        pipeline_events.append(evt_entity)
-                        yield evt_entity
-                        
-                        evt_graph = {"event": "graph_update", "data": {"nodes_created": len(perception.entities), "relationships_created": max(0, len(perception.entities) - 1)}, "timestamp": datetime.now(timezone.utc).isoformat()}
-                        pipeline_events.append(evt_graph)
-                        yield evt_graph
-                except Exception as exc:
-                    logger.exception("Perception stage failed in stream", exc_info=exc)
-                    perception = None
+                # Retrieval only needs the embedding and the query analysis. Finding
+                # entities takes longer, so it runs alongside the reply and is
+                # collected afterwards.
+                self.state_machine.transition(turn, ConversationState.RECEIVED)
+                perception_task = safe_create_task(
+                    parse(turn.query, session_id=session_id, user_id=turn.user_id),
+                    name=f"perception_{session_id}",
+                )
+                analysis_task = safe_create_task(
+                    self.query_analyzer.analyze(turn.query, None),
+                    name=f"query_analysis_{session_id}",
+                )
 
                 retrieved_memories = []
-                if perception:
+                query_embedding = None
+                try:
+                    query_embedding = await embed_text(turn.query)
+                    self.state_machine.transition(turn, ConversationState.PERCEIVED)
+                except Exception as exc:
+                    logger.exception("Query embedding failed in stream", exc_info=exc)
+
+                if query_embedding:
                     try:
                         analysis = await analysis_task
                         from backend.models.memory import MemorySearchQuery
                         search_query = MemorySearchQuery(
                             user_id=turn.user_id,
                             query_text=turn.query,
-                            query_embedding=turn.perception_result.embedding,
+                            query_embedding=query_embedding,
                             memory_types=analysis.search_memory_types,
                         )
                         candidates = await self.retriever.retrieve(search_query, analysis)
                         reranked = await rerank(
-                            turn.query, candidates, query_embedding=turn.perception_result.embedding
+                            turn.query, candidates, query_embedding=query_embedding
                         )
                         assembled = await self.context_assembler.assemble(turn.query, reranked)
                         turn.retrieved_memories = assembled
@@ -532,6 +533,20 @@ class CognitiveOrchestrationBus:
                 response_text = "".join(collected)
                 
                 yield {"event": "status", "data": {"state": "reflection_started"}}
+
+                try:
+                    turn.perception_result = await perception_task
+                    names = [e.get("text", "") for e in turn.perception_result.entities]
+                    if names:
+                        evt_entity = {"event": "entity_extracted", "data": {"entities": names}, "timestamp": datetime.now(timezone.utc).isoformat()}
+                        pipeline_events.append(evt_entity)
+                        yield evt_entity
+
+                        evt_graph = {"event": "graph_update", "data": {"nodes_created": len(names), "relationships_created": max(0, len(names) - 1)}, "timestamp": datetime.now(timezone.utc).isoformat()}
+                        pipeline_events.append(evt_graph)
+                        yield evt_graph
+                except Exception as exc:
+                    logger.exception("Perception stage failed in stream", exc_info=exc)
                 
                 # Save Fast Path assistant msg
                 assistant_msg = None
